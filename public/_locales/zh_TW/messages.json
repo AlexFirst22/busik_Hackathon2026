@@ -1,0 +1,17 @@
+{
+  "extName": {
+    "message": "Migra Perun"
+  },
+  "extDescription": {
+    "message": "幫助移民填寫文件、辦理保險，並在政府服務網站上找工作"
+  },
+  "actionTitle": {
+    "message": "開啟 Migra Perun"
+  },
+  "commandOpenPanel": {
+    "message": "開啟 Migra Perun 側邊面板"
+  },
+  "menuAskAboutSelection": {
+    "message": "向 Migra Perun 詢問這段內容"
+  }
+}

@@ -1,0 +1,253 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Simple Design System (Figma's SDS, github.com/figma/sds): a white canvas, gray surfaces and borders, near-black
+ * text and buttons; SDS green, yellow and red for states and the step numbers. The names stay `--nb-*` so every
+ * component follows. Values are SDS's light tokens, and its dark ones under .dark.
+ */
+:root {
+  --nb-canvas: 255 255 255; /* background-default-default */
+  --nb-bg: 255 255 255;
+  --nb-fg: 30 30 30; /* text-default-default #1e1e1e */
+  --nb-muted: 117 117 117; /* text-default-secondary #757575 */
+  --nb-border: 217 217 217; /* border-default-default #d9d9d9 */
+  --nb-surface: 245 245 245; /* background-default-secondary #f5f5f5 */
+  --nb-accent: 44 44 44; /* background-brand-default #2c2c2c */
+  --nb-accent-strong: 30 30 30; /* brand-900 */
+  --nb-on-accent: 245 245 245; /* text-brand-on-brand */
+  /* The primary colour: white buttons with a near-black border and text. */
+  --nb-primary: 255 255 255;
+  --nb-primary-hover: 245 245 245; /* gray-100 */
+  --nb-primary-border: 44 44 44; /* gray-800 */
+  --nb-on-primary: 30 30 30; /* gray-900 */
+  --nb-sky: 179 179 179; /* gray-400, quiet decoration */
+  --nb-link: 44 44 44;
+  --nb-auto: 151 81 2; /* text-warning-secondary */
+  --nb-shadow: 0 0 0;
+  /* States, and the colours of step numbers. */
+  --nb-positive: 20 174 92; /* green-500 */
+  --nb-positive-strong: 0 153 81; /* green-600 */
+  --nb-positive-soft: 207 247 211; /* green-200 */
+  --nb-positive-faint: 235 255 238; /* green-100 */
+  --nb-positive-text: 2 84 45; /* green-800 */
+  --nb-warning: 232 185 49; /* yellow-400 */
+  --nb-warning-soft: 255 241 194; /* yellow-200 */
+  --nb-warning-faint: 255 251 235; /* yellow-100 */
+  --nb-warning-text: 151 81 2; /* yellow-700 */
+  --nb-danger: 236 34 31; /* red-500 */
+  --nb-danger-soft: 253 211 208; /* red-200 */
+  --nb-danger-faint: 254 233 231; /* red-100 */
+  --nb-danger-text: 144 11 9; /* red-700 */
+  color-scheme: light;
+}
+
+.dark {
+  --nb-canvas: 30 30 30; /* gray-900 */
+  --nb-bg: 44 44 44; /* gray-800 */
+  --nb-fg: 255 255 255;
+  --nb-muted: 179 179 179;
+  --nb-border: 68 68 68; /* gray-600 */
+  --nb-surface: 56 56 56; /* gray-700 */
+  --nb-accent: 245 245 245; /* brand-100 */
+  --nb-accent-strong: 255 255 255;
+  --nb-on-accent: 30 30 30;
+  --nb-primary: 245 245 245;
+  --nb-primary-hover: 255 255 255;
+  --nb-primary-border: 245 245 245;
+  --nb-on-primary: 30 30 30;
+  --nb-sky: 117 117 117;
+  --nb-link: 245 245 245;
+  --nb-auto: 255 241 194;
+  --nb-shadow: 0 0 0;
+  --nb-positive: 0 128 67; /* green-700 */
+  --nb-positive-strong: 20 174 92;
+  --nb-positive-soft: 2 84 45;
+  --nb-positive-faint: 6 45 27;
+  --nb-positive-text: 207 247 211;
+  --nb-warning: 232 185 49;
+  --nb-warning-soft: 82 37 4;
+  --nb-warning-faint: 64 27 1;
+  --nb-warning-text: 255 241 194;
+  --nb-danger: 192 15 12;
+  --nb-danger-soft: 105 8 7;
+  --nb-danger-faint: 77 11 10;
+  --nb-danger-text: 253 211 208;
+  color-scheme: dark;
+}
+
+html,
+body,
+#app-container {
+  height: 100%;
+}
+
+body {
+  @apply bg-nb-canvas font-sans text-sm leading-normal text-nb-fg antialiased;
+}
+
+/* Checkboxes, radios and sliders in the brand colour. */
+input,
+progress {
+  accent-color: rgb(var(--nb-accent));
+}
+
+h1,
+h2,
+h3 {
+  @apply tracking-tight;
+}
+
+::selection {
+  @apply bg-nb-sky/30;
+}
+
+/* The welcome and microphone pages: the plain secondary background. */
+.nb-wave {
+  background: rgb(var(--nb-surface));
+}
+
+/* The panel's new-chat page: plain white, as the rest of the panel. */
+.nb-start {
+  background: rgb(var(--nb-canvas));
+}
+
+/* The settings page's field: the secondary background, so white cards stand out. */
+.nb-field {
+  background: rgb(var(--nb-surface));
+}
+
+/* Thin, quiet scrollbars in the narrow panel. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--nb-border)) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* An answer in the transcript: SDS body text, the sans at 15px. Code stays monospaced. */
+.nb-answer {
+  @apply font-sans text-[15px] leading-[1.5];
+}
+
+.nb-markdown {
+  @apply break-words leading-relaxed;
+}
+.nb-answer .nb-markdown {
+  @apply leading-[inherit];
+}
+.nb-markdown > * + * {
+  @apply mt-2;
+}
+.nb-answer .nb-markdown > * + * {
+  @apply mt-2.5;
+}
+.nb-markdown h1,
+.nb-markdown h2,
+.nb-markdown h3 {
+  @apply font-semibold tracking-tight;
+}
+.nb-markdown h1 {
+  @apply text-base;
+}
+.nb-markdown ul {
+  @apply list-disc pl-5;
+}
+.nb-markdown ol {
+  @apply list-decimal pl-5;
+}
+.nb-markdown li::marker {
+  @apply text-nb-muted;
+}
+.nb-markdown code {
+  @apply rounded bg-nb-surface px-1 font-mono text-[0.85em];
+}
+.nb-markdown pre code {
+  @apply bg-transparent p-0;
+}
+.nb-markdown blockquote {
+  @apply border-l-2 border-nb-sky pl-2 text-nb-muted;
+}
+/* Tables: a rounded frame, a tinted header, lines between rows only. */
+.nb-table-frame {
+  @apply overflow-x-auto rounded-lg border border-nb-border;
+}
+.nb-table {
+  @apply min-w-full border-collapse;
+}
+.nb-table th,
+.nb-table td {
+  @apply border-b border-nb-border px-3 py-1.5 text-left align-top;
+}
+.nb-table tr:last-child td {
+  @apply border-b-0;
+}
+.nb-table th {
+  @apply bg-nb-surface font-semibold;
+}
+
+/* The welcome page: the paper plane's route as moving dashes, drifting clouds, the destination's pulse, and the
+   content rising into place. The reduced-motion rule above stills them all. */
+@keyframes mp-route {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+.mp-route {
+  animation: mp-route 0.9s linear infinite;
+}
+@keyframes mp-cloud {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(18px);
+  }
+}
+.mp-cloud {
+  animation: mp-cloud 9s ease-in-out infinite;
+}
+.mp-cloud-slow {
+  animation-duration: 14s;
+  animation-direction: reverse;
+}
+@keyframes mp-pulse {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.35;
+  }
+}
+.mp-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mp-pulse 2.4s ease-in-out infinite;
+}
+@keyframes mp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.mp-rise {
+  animation: mp-rise 0.5s ease-out both;
+}

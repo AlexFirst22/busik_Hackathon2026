@@ -1,0 +1,17 @@
+{
+  "extName": {
+    "message": "Migra Perun"
+  },
+  "extDescription": {
+    "message": "Helps migrants fill in documents, get insurance and find work on government services"
+  },
+  "actionTitle": {
+    "message": "Open Migra Perun"
+  },
+  "commandOpenPanel": {
+    "message": "Open the Migra Perun panel"
+  },
+  "menuAskAboutSelection": {
+    "message": "Ask Migra Perun about this"
+  }
+}
