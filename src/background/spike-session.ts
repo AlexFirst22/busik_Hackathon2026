@@ -1,5 +1,3 @@
-// The Session tab: share a tab with the test session, see its frames, send raw commands.
-// The layer's controller owns the attachment; this file only exposes it to the panel and the checks.
 import { PAGE_SESSION_ALIAS } from '@src/browser-control';
 import type { ChromeTabConnection, FrameRecord, listFrames, TabAttachment } from '@src/browser-control';
 import { layer } from './layer';
@@ -7,7 +5,6 @@ import { emit, register } from './rpc';
 
 const watched = new WeakSet<TabAttachment>();
 
-/** Shares the tab with the test session and attaches. */
 export async function attach(tabId: number): Promise<TabAttachment> {
   const { controller, session } = await layer();
   session.shareTab(tabId);
@@ -26,7 +23,6 @@ export async function attachmentFor(tabId: number): Promise<TabAttachment> {
   return a;
 }
 
-/** Puppeteer's page behind an attachment, for the checks that inspect Puppeteer itself. */
 export function connectionFor(tabId: number): { page: Parameters<typeof listFrames>[0] } {
   return { page: diagnosticPages.get(tabId) as Parameters<typeof listFrames>[0] };
 }

@@ -1,16 +1,10 @@
-// Shortcuts: saved prompts the user starts with `/`. Each is stored as the text of an Agent Skills file (`SKILL.md`):
-// YAML front matter with `name` and `description`, the Migra Perun fields under `metadata.migra-perun`, then the
-// prompt. Only this module writes the files, so the parser reads the subset it writes: scalars, nested maps by
-// indentation, and quoted strings.
 import { db } from './db';
 import { newId } from './conversations';
 import type { ModelRef, PermissionMode, StoredShortcut } from './types';
 
 export interface Shortcut {
-  /** Lowercase letters, digits and hyphens, as Agent Skills names are; the launcher shows `/name`. */
   name: string;
   description: string;
-  /** The prompt, sent as the user's message. */
   text: string;
   startUrl?: string;
   mode?: PermissionMode;
@@ -21,7 +15,6 @@ export const NAME_MAX = 64;
 export const DESCRIPTION_MAX = 1024;
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** Why a shortcut cannot be saved, or null. Messages are i18n keys for the editor. */
 export function checkShortcut(
   s: Shortcut,
   others: Array<{ name: string }> = [],
@@ -33,7 +26,6 @@ export function checkShortcut(
   return null;
 }
 
-/** A start URL is a web address: nothing the browser would run or open locally. */
 export function isStartUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -44,13 +36,11 @@ export function isStartUrl(url: string): boolean {
 }
 
 function scalar(value: string): string {
-  // Plain when YAML reads it back as the same string, quoted (JSON is valid YAML) otherwise.
   return /^[A-Za-z0-9][\w ./:?=&%+~,@()-]*$/.test(value) && !/: |\s$|^(true|false|null|yes|no|~)$/i.test(value)
     ? value
     : JSON.stringify(value);
 }
 
-/** The `SKILL.md` text of a shortcut. */
 export function toSkillMd(s: Shortcut): string {
   const lines = [
     '---',
@@ -107,7 +97,6 @@ function parseYaml(lines: string[]): Yaml {
 
 const str = (v: string | Yaml | undefined): string | undefined => (typeof v === 'string' ? v : undefined);
 
-/** A shortcut from its `SKILL.md` text, or null when the text is not one. */
 export function parseSkillMd(text: string): Shortcut | null {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!match) return null;
@@ -141,7 +130,6 @@ function read(stored: StoredShortcut): SavedShortcut | null {
   return parsed ? { ...parsed, id: stored.id, pinned: stored.pinned, updatedAt: stored.updatedAt } : null;
 }
 
-/** Pinned first, then by name: the launcher's order. */
 export function launcherOrder(list: SavedShortcut[]): SavedShortcut[] {
   return [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name));
 }
@@ -151,7 +139,6 @@ export async function listShortcuts(): Promise<SavedShortcut[]> {
   return launcherOrder(all.map(read).filter((s): s is SavedShortcut => !!s));
 }
 
-/** Writes a shortcut: a new one without `id`. Returns its id. */
 export async function saveShortcut(s: Shortcut & { id?: string; pinned?: boolean }): Promise<string> {
   const id = s.id ?? newId();
   await (
@@ -179,7 +166,6 @@ export async function clearShortcuts(): Promise<void> {
   notify();
 }
 
-// The panel and the settings page are separate documents: a change in one reaches the other through a broadcast.
 const CHANNEL = 'nb-shortcuts';
 
 function notify(): void {
@@ -189,7 +175,6 @@ function notify(): void {
   channel.close();
 }
 
-/** Calls `listener` when shortcuts change in any of the extension's pages. */
 export function onShortcutsChanged(listener: () => void): () => void {
   if (typeof BroadcastChannel === 'undefined') return () => undefined;
   const channel = new BroadcastChannel(CHANNEL);

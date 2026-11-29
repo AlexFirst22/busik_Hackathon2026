@@ -1,7 +1,3 @@
-// The transcript: the user's messages, answers as sanitised Markdown, notices. The replies of one run share one
-// activity block. Under a user's message, on hover: its time, Copy, Edit and Restart from here. Under an answer,
-// always: Copy and its time. Retry after an error. A new turn keeps the question in view; auto-scroll resumes only at
-// the bottom, with a jump-to-latest arrow otherwise.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AttachmentRef, DisplayEntry, ToolRow } from '@src/ui/protocol';
@@ -17,10 +13,8 @@ import { ArrowDownIcon, CheckIcon, CopyIcon, FileIcon, PencilIcon, RestartIcon }
 import { useGrantedPermissions } from '@src/ui/optional-permissions';
 
 export interface MessageActions {
-  /** False while a run works: Edit, Restart and Retry wait for it. */
   idle: boolean;
   edit(entryId: string, text: string): void;
-  /** Runs the conversation again from a user's message, as a new branch. */
   restart(entryId: string): void;
   retry(): void;
 }
@@ -30,17 +24,10 @@ type Opened = { messageId: string };
 type RunItem = { kind: 'run'; id: string; replies: AssistantEntry[]; opened?: Opened; start: number };
 type Item = Exclude<DisplayEntry, AssistantEntry> | RunItem;
 
-/** When the run that wrote a reply began; a reply stored without it, from when its model call began. */
 function runStart(e: AssistantEntry): number {
   return e.runStartedAt ? Date.parse(e.runStartedAt) : Date.parse(e.at) - (e.durationMs ?? 0);
 }
 
-/**
- * Consecutive replies form one run: one activity block, then the answers. The page the loop read when the run began,
- * attached to the user's message before it, is the run's first step. A run's time starts when it began, or at the
- * message or reply above it when that came later (a message sent while it worked, a file saved between replies).
- * `floor` is the time of the last message or reply, where the next run's time starts at the latest.
- */
 function group(entries: DisplayEntry[]): { items: Item[]; floor: number } {
   const items: Item[] = [];
   let opened: Opened | undefined;
@@ -77,7 +64,6 @@ export function Transcript({
 }: {
   entries: DisplayEntry[];
   streaming: { id: string; text: string } | null;
-  /** Set while the run works: when it began, and whether it waits for the user's answer. */
   live?: { startedAt?: string; waiting: boolean };
   footer?: ReactNode;
   actions?: MessageActions;
@@ -86,7 +72,6 @@ export function Transcript({
   const [atBottom, setAtBottom] = useState(true);
   const lastUser = [...entries].reverse().find(e => e.kind === 'user')?.id;
 
-  // A new question scrolls to the bottom, so it is in view while the answer streams.
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -101,11 +86,8 @@ export function Transcript({
   const { items, floor } = group(entries);
   const lastItem = items.at(-1);
   const pending = streaming && !entries.some(e => e.id === streaming.id) ? streaming : null;
-  // The working run's block is the last one; before its first reply, its status line stands alone.
   const working = !!live || !!pending;
   const liveRun = working && lastItem?.kind === 'run' ? lastItem : undefined;
-  // Every block after the last user message belongs to the working run, also one a saved file split off: none of them
-  // shows its answer's line until the run stops.
   const settledBefore = working ? items.findLastIndex(i => i.kind === 'user') + 1 : items.length;
   return (
     <div className="relative min-h-0 flex-1">
@@ -171,7 +153,6 @@ const action =
 const iconAction =
   'flex size-6 items-center justify-center rounded-md text-nb-muted transition-colors hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent';
 
-/** The current time, every 30 seconds, for the times under the messages. */
 function useMinute(): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -181,7 +162,6 @@ function useMinute(): number {
   return now;
 }
 
-/** A message's time: short under it, in full as the tooltip. */
 function Time({ at, now }: { at: string; now: number }) {
   const language = useLanguage();
   const ms = Date.parse(at);
@@ -193,9 +173,7 @@ function Time({ at, now }: { at: string; now: number }) {
   );
 }
 
-/** Copy as an icon, with a check for a moment once copied. */
 export function CopyButton({ text }: { text: string }) {
-  // When it last copied, so a second copy shows the check for its own 1.5 s.
   const [copiedAt, setCopiedAt] = useState(0);
   const copied = copiedAt > 0;
   useEffect(() => {
@@ -234,7 +212,6 @@ function ItemView({
   now: number;
   streaming: { id: string; text: string } | null;
   live?: { waiting: boolean };
-  /** The run this block belongs to has stopped. */
   settled: boolean;
   actions?: MessageActions;
   retry: boolean;
@@ -265,16 +242,11 @@ function ItemView({
       </p>
     );
   }
-  // The plan is pinned above the composer (PlanCard), not drawn in the transcript.
   if (item.kind === 'plan') return null;
   if (item.kind === 'download') return <SavedFile name={item.name} downloadId={item.downloadId} bytes={item.bytes} />;
   return <RunView item={item} now={now} streaming={streaming} live={live} settled={settled} />;
 }
 
-/**
- * A notice is stored in English, as the worker wrote it; one that has a `notice.*` string in the catalogue is shown in
- * the panel's language.
- */
 export function noticeText(text: string): string {
   const key = NOTICE_KEYS.find(k => en[k] === text);
   return key ? t(key) : text;
@@ -282,10 +254,6 @@ export function noticeText(text: string): string {
 
 const NOTICE_KEYS = (Object.keys(en) as MessageKey[]).filter(k => k.startsWith('notice.'));
 
-/**
- * A file the agent saved: its name, Open and Show in folder. The two buttons need Chrome's downloads permissions; while
- * either is not allowed they are not shown, and they never ask for it.
- */
 export function SavedFile({ name, downloadId, bytes }: { name: string; downloadId: number; bytes: number }) {
   const granted = useGrantedPermissions();
   return (
@@ -367,8 +335,6 @@ function UserMessage({
         {text}
         <AttachmentChips files={(attachments ?? []).map(ref => ({ ref }))} />
       </div>
-      {/* Over the gap below the message, shown on hover or while a button in it has focus; the buttons stay in place
-          for the keyboard. */}
       <div className="absolute right-0 top-full z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <Time at={at} now={now} />
         <CopyButton text={text} />
@@ -444,7 +410,6 @@ function RunView({
           </div>
         ) : null,
       )}
-      {/* Model, tokens and cost stay in the conversation's record and are not shown for now. */}
       {settled && streaming?.id !== last.id ? (
         <div className="-ml-1 flex items-center gap-0.5">
           {answer ? <CopyButton text={answer} /> : null}

@@ -1,5 +1,3 @@
-// Actionability: Playwright's checks, done with CDP, with the hit test repeated up the frame chain.
-// Every retry happens here, before anything is dispatched.
 import { LayerError } from '../../protocol/errors';
 import type { ProbeState, HitVerdict } from '../../probe';
 import type { ToolContext } from '../controller';
@@ -14,28 +12,20 @@ import { assertAsShown } from './resolve';
 import type { ResolvedTarget } from './resolve';
 import { quote } from '../text';
 
-/** The budget: 5 s; re-check at 0, 20, 100, 100, 500 ms, then every 500 ms. */
 export const ACTIONABILITY_BUDGET_MS = 5_000;
 const SCHEDULE = [0, 20, 100, 100, 500];
 const STABLE_GAP_MS = 50;
 const STABLE_TOLERANCE_PX = 2;
 
 export interface Needs {
-  /** Pointer actions need the hit test; text actions need an editable target. */
   pointer: boolean;
   editable?: boolean;
   budgetMs?: number;
-  /**
-   * For hover and scroll: a control inside the target may be at the point. The pointer only moves or turns the
-   * wheel there, which activates nothing, so the rule against nested controls (made for clicks) does not apply.
-   */
   overControls?: boolean;
 }
 
 export interface Actionable {
-  /** Top-level viewport point: what is checked at every level is what is clicked. */
   point: Point;
-  /** The same point in the target's session root viewport. */
   localPoint: Point;
   chain: ChainStep[];
   quad: Quad;
@@ -63,7 +53,6 @@ export async function waitForActionable(ctx: ToolContext, target: ResolvedTarget
   }
 }
 
-/** A control inside the target is at its click point: part of the page's structure, not something to wait out. */
 function nestedHit(error: LayerError): boolean {
   return error.code === 'OBSCURED' && (error.details as { kind?: string } | undefined)?.kind === 'nested';
 }
@@ -73,7 +62,6 @@ async function scrollIntoView(ctx: ToolContext, target: ResolvedTarget): Promise
   await cdp
     .send(target.frame.sessionId, 'DOM.scrollIntoViewIfNeeded', { backendNodeId: target.record.backendNodeId })
     .catch(() => undefined);
-  // An out-of-process frame scrolls only its own document; bring each owner iframe into view in its parent too.
   const byId = new Map(target.frames.map(f => [f.frameId, f]));
   let root = sessionRoot(target.frames, target.frame);
   while (root.parentFrameId) {
@@ -112,8 +100,6 @@ async function checkOnce(ctx: ToolContext, target: ResolvedTarget, needs: Needs)
   if (!state.enabled) throw new LayerError('DISABLED', `${name} is disabled`);
   if (needs.editable && !state.editable) throw new LayerError('NOT_EDITABLE', `${name} does not accept text`);
   let quad = state.visible ? await firstQuad(ctx, target) : null;
-  // A hidden native checkbox or radio is clicked through its visible label, at a point off any link or control
-  // inside the label.
   const viaLabel = !quad && needs.pointer && (state.type === 'checkbox' || state.type === 'radio');
   const pointOf = async (): Promise<{ quad: Quad; point: Point } | null> => {
     if (!viaLabel) {
@@ -154,13 +140,10 @@ async function checkOnce(ctx: ToolContext, target: ResolvedTarget, needs: Needs)
     throw new LayerError('NOT_VISIBLE', `${name} is outside the visible part of the page`);
   }
   if (needs.pointer) await hitTest(ctx, target, b, chain, !!needs.overControls);
-  // The wait above can last seconds, and it scrolls: the element that is now actionable must still be the one the
-  // session was shown. A node hidden when it was resolved had nothing to compare until now.
   await assertAsShown(ctx, target, { context: true });
   return { point: top, localPoint: b, chain, quad: again!, state };
 }
 
-/** The receives-events check: in the target's session, then at every process boundary up to the top. */
 async function hitTest(
   ctx: ToolContext,
   target: ResolvedTarget,
@@ -181,8 +164,6 @@ async function hitTest(
       if (!verdict.accepted && !(overControls && verdict.kind === 'nested')) {
         const covering = await nameCovering(ctx, target.frame, hit.backendNodeId);
         if (verdict.kind === 'nested') {
-          // A separate control inside the target (a "Pay" button inside a clickable card) would take the click,
-          // and it was not what was classified.
           throw new LayerError(
             'OBSCURED',
             `The click point of ${target.description} is on ${covering}, a separate control inside it, which would take the click.`,
@@ -209,7 +190,6 @@ async function hitTest(
       details: { covering },
     });
   }
-  // Up the chain: in each parent session, the converted point must hit the owner iframe element itself.
   for (let i = 0; i < chain.length - 1; i++) {
     const owner = chain[i].owner!;
     const point = chain[i + 1].point;
@@ -224,11 +204,6 @@ async function hitTest(
   }
 }
 
-/**
- * Names the element at a point for a message: the nearest element with an accessibility role and name, its ref when
- * it has one, and the element itself (tag, id, classes, text).
- */
-/** The click point of a hidden checkbox or radio on its label, in the session root's viewport. */
 async function labelPoint(ctx: ToolContext, target: ResolvedTarget): Promise<{ quad: Quad; point: Point } | null> {
   const probe = ctx.tab().probe!;
   const fractions = await probe.call<{ fx: number; fy: number } | null>(target.frame, target.objectId, 'labelPoint');
@@ -242,7 +217,6 @@ async function labelPoint(ctx: ToolContext, target: ResolvedTarget): Promise<{ q
   const quad = quads.find(q => quadArea(q) > 0);
   if (!quad) return null;
   const b = quad;
-  // Bilinear position inside the quad, so the point follows a transformed label too.
   const top = { x: b[0] + (b[2] - b[0]) * fractions.fx, y: b[1] + (b[3] - b[1]) * fractions.fx };
   const bottom = { x: b[6] + (b[4] - b[6]) * fractions.fx, y: b[7] + (b[5] - b[7]) * fractions.fx };
   return {

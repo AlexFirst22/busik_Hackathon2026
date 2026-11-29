@@ -1,5 +1,3 @@
-// Settings and the live pair: the setting's default, the session key, the pair a run uses, the conversation record
-// without a model, and the clearing on a base URL change.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -24,7 +22,6 @@ import {
 import { livePair } from '../models';
 import { resolveProfile } from '@src/llm';
 
-/** A chrome.storage with a local and a session area, as plain maps. */
 function fakeChrome(local: Record<string, unknown> = {}) {
   const area = (data: Record<string, unknown>) => ({
     get: vi.fn(async (keys: string | string[]) => {
@@ -108,7 +105,6 @@ describe('settings', () => {
     const [m, n] = (local['nb.providers'] as ProviderConfig[])[0].models;
     expect(m.tested).toMatchObject({ contextWindow: 131_072, vision: false });
     expect(m.overrides).toEqual({ vision: true });
-    // A stated window at or above the user's number leaves it.
     expect(n.overrides).toEqual({ contextWindow: 10_000 });
     await learnFacts('p', undefined, 'm', { contextWindow: 100_000 });
     expect((local['nb.providers'] as ProviderConfig[])[0].models[0].overrides).toEqual({ vision: true });
@@ -125,7 +121,6 @@ describe('settings', () => {
     expect(windowFromText('2000001')).toBeUndefined();
     expect(windowFromText('128k')).toBeUndefined();
     expect(windowFromText('-20000')).toBeUndefined();
-    // A separator only between groups of three digits: a decimal is not read as digits.
     expect(windowFromText('200.000')).toBe(200_000);
     expect(windowFromText('128000.5')).toBeUndefined();
     expect(windowFromText('100000.0')).toBeUndefined();
@@ -145,7 +140,6 @@ describe('settings', () => {
       },
       { id: 'l', kind: 'ollama', name: 'L', models: [{ name: 'm', detectedContext: 65_536, detectedLoaded: true }] },
     ];
-    // The row, not the user's number; what a run learnt; the window a local server loaded.
     expect(autoWindow(providers, { providerId: 'a', model: 'claude-sonnet-5-5' })).toBe(1_000_000);
     expect(autoWindow(providers, { providerId: 'a', model: 'claude-x' })).toBe(90_000);
     expect(autoWindow(providers, { providerId: 'l', model: 'm' })).toBe(65_536);
@@ -172,10 +166,8 @@ describe('settings', () => {
   it('reads the capability from the probe, then the catalogue', () => {
     expect(capabilityOf(PROVIDERS, { providerId: 'a', model: 'claude-sonnet-5-5' })).toBe('optional');
     expect(capabilityOf(PROVIDERS, { providerId: 'o', model: 'gpt-4o' })).toBe('none');
-    // An unknown Claude name reaches the Claude family: it reasons.
     expect(capabilityOf(PROVIDERS, { providerId: 'a', model: 'claude-x' })).toBe('always');
     expect(capabilityOf(PROVIDERS, { providerId: 'o', model: 'unknown-model' })).toBeUndefined();
-    // An older version's stored `optional` reads as "reasons" only, since that probe never proved None.
     expect(capabilityOf(PROVIDERS, { providerId: 'l', model: 'mystery' })).toBe('always');
     expect(capabilityOf(PROVIDERS, { providerId: 'l', model: 'tested' })).toBe('optional');
     expect(capabilityOf(PROVIDERS, { providerId: 'gone', model: 'x' })).toBeUndefined();
@@ -198,12 +190,10 @@ describe('the live pair', () => {
       'nb.settings': settings({ defaultModel: { providerId: 'a', model: 'claude-sonnet-5-5' }, reasoning: 'medium' }),
       'nb.providers': PROVIDERS,
     });
-    // No key: the setting's effort for a model that reasons.
     expect(await livePair('c1')).toEqual({
       model: { providerId: 'a', model: 'claude-sonnet-5-5' },
       reasoning: 'medium',
     });
-    // The key wins over the settings, whatever its model.
     const pair = { model: { providerId: 'o', model: 'gpt-4o' }, reasoning: 'low' as const };
     await setLive('c1', pair);
     expect(await livePair('c1')).toEqual(pair);

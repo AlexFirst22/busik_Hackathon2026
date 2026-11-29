@@ -1,4 +1,3 @@
-// The read-only tools through the controller, as an agent would call them.
 import type { FindMatch, Result, ScreenshotData, SnapshotData } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { layer } from '../layer';
@@ -83,7 +82,6 @@ defineCheck({
       assert(errors.notInSession === 'TAB_NOT_IN_SESSION', `tab not in session: ${errors.notInSession}`);
       out.errors = errors;
 
-      // A new document makes earlier refs stale (a navigation in the middle of a sequence).
       const apply = refFor(snap, /button "Apply"/);
       const load = waitForLoad(formTab.tabId);
       await chrome.tabs.reload(formTab.tabId);
@@ -93,7 +91,6 @@ defineCheck({
       assert(stale.error?.code === 'STALE_DOCUMENT', `old ref after reload: ${stale.error?.code}`);
       out.staleAfterReload = stale.error?.code;
 
-      // Two tabs in one session share no label.
       await withTab(`${FIXTURE_ORIGIN}/frames-nested.html`, async nestedTab => {
         await attach(nestedTab.tabId);
         await sleep(800);

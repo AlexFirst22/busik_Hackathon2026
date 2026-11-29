@@ -1,4 +1,3 @@
-// Fixture set B: observation.
 import { chromeAttacher, chromeTabHost, Controller, createChromeController } from '@src/browser-control';
 import type { EpochStore, FindMatch, Result } from '@src/browser-control';
 import { FIXTURE_CROSS_ORIGIN, FIXTURE_ORIGIN, FIXTURE_PORT } from '../fixtures-config';
@@ -124,7 +123,6 @@ defineScenario({
     const tabId = await ctx.open(`${FIXTURE_ORIGIN}/busy.html?ms=0`);
     const first = await ctx.call('snapshot');
     const knownBefore = ctx.session.known.size(tabId);
-    // Block the page's main thread for 25 s: the frame tree read (5 s budget) and the AX capture (10 s) both run out.
     const blockedUntil = Date.now() + 25_000;
     await evaluate(
       tabId,
@@ -182,7 +180,6 @@ defineScenario({
     await ctx.open(`${FIXTURE_ORIGIN}/form.html`);
     const snap = await ctx.call('snapshot');
     const kept = refOf(snap, /textbox "Full name"/)!;
-    // A new controller reserves an epoch exactly as the worker does at start; the agent's old label meets it.
     const restarted = await createChromeController();
     const session = restarted.createSession();
     const after = await session.call('read', { ref: kept });

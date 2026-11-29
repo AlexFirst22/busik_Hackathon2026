@@ -1,4 +1,3 @@
-// The picker's effort row, as a pure function of capability and value.
 import { describe, expect, it } from 'vitest';
 import { effortRow } from '../ModelMenu';
 

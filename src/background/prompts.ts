@@ -1,6 +1,3 @@
-// UserPrompt for the test extension: prompts are shown in the side panel's Prompts tab and answered there. Scenarios
-// install a scripted responder instead. When the layer's wait ends, the prompt is withdrawn and a late answer is
-// refused.
 import type { AskAnswer, AskRequest, ConfirmAnswer, ConfirmRequest, UserPrompt } from '@src/browser-control';
 import { emit, register } from './rpc';
 
@@ -13,18 +10,15 @@ type Answer = ConfirmAnswer | AskAnswer;
 const open = new Map<string, { prompt: OpenPrompt; resolve: (answer: Answer) => void }>();
 const history: Array<OpenPrompt & { outcome: string; closedAt: string }> = [];
 
-/** A scripted responder: called for each new prompt; may answer at once, later, or never. */
 export type Responder = (prompt: OpenPrompt, answer: (a: Answer) => boolean) => void;
 let responder: Responder | null = null;
 
-/** Installs a responder and returns the one it replaced, so callers can restore it. */
 export function setResponder(r: Responder | null): Responder | null {
   const previous = responder;
   responder = r;
   return previous;
 }
 
-/** A user who approves every confirmation and continues every request: the default for scenarios. */
 export const approveAll: Responder = (p, a) => void a(p.kind === 'confirm' ? 'approve' : { outcome: 'continue' });
 
 function close(id: string, outcome: string): void {
@@ -36,7 +30,6 @@ function close(id: string, outcome: string): void {
   emit('prompt.closed', { id, outcome });
 }
 
-/** Answers an open prompt. False when it is no longer open (answered, or withdrawn because the wait ended). */
 export function answer(id: string, a: Answer): boolean {
   const entry = open.get(id);
   if (!entry) return false;

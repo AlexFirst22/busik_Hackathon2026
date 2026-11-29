@@ -1,8 +1,6 @@
-// An observation: the stitched outline with refs, cut to the budget, with every omission stated.
 import type { RefPrint, RefRegistry, Shown } from '../refs';
 import { fingerprint } from '../hash';
 
-/** Containers whose content identifies a record, and how much of their text the fingerprint covers. */
 const RECORD_ROLES = new Set(['row', 'listitem', 'article', 'treeitem']);
 export const RECORD_DIGEST_CHARS = 2_000;
 import type { Capture } from './capture';
@@ -11,14 +9,11 @@ import { applyBudget, assignRefs, interactiveOnly, MAX_TREE_DEPTH, renderLines, 
 import { applyWindow, budgetByDistance, nodeSpans, windowSpan } from './window';
 import type { WindowMode } from './window';
 
-/** The default budget: 30,000 characters. */
 export const DEFAULT_BUDGET = 30_000;
 
 export interface ObserveOptions {
   mode: 'interactive' | 'all';
-  /** How much of the page to print; 'near' by default. Without layout, the whole page is printed. */
   window?: WindowMode;
-  /** Only the subtree of this node (resolved from a ref by the caller). */
   scope?: { frameId: string; backendNodeId: number };
   budget: number;
 }
@@ -31,7 +26,6 @@ export interface ObservationEntry {
   line: string;
   frameId: string;
   backendNodeId: number;
-  /** Names of the enclosing elements, nearest last; used by find's `within`. */
   path: string[];
 }
 
@@ -39,25 +33,14 @@ export interface Observation {
   tabId: number;
   url: string;
   title: string;
-  /** Header, for example 'Invoices · https://… · viewport 0–900 of 4200 px'. Page-derived. */
   header: string;
-  /** Outline lines. Page-derived. */
   body: string;
-  /** Tool-generated notices about omissions. */
   notices: string[];
-  /** Refs printed; exactly the refs the agent may use from this observation. */
   refs: string[];
-  /**
-   * The source and print of every ref this observation assigned, as of its capture. A session is shown a ref with
-   * this print, never with the registry's, which later captures replace.
-   */
   shown: Map<string, Shown>;
   entries: ObservationEntry[];
-  /** The whole stitched tree, before mode, scope and budget; used by read and find. */
   tree: ONode[];
-  /** Iframes whose content could not be placed in the tree; a screenshot paints over them. */
   unplaced: FrameOwner[];
-  /** The values this observation masks; never printed. The controller keeps them for the result filter. */
   secrets: string[];
   status: 'complete' | 'partial';
   frames: { captured: number; skipped: number; failed: number };
@@ -75,8 +58,6 @@ function findScope(nodes: ONode[], scope: { frameId: string; backendNodeId: numb
 
 export function buildObservation(capture: Capture, registry: RefRegistry, options: ObserveOptions): Observation {
   const { roots, orphans, unplaced, layout, docs, deepCut, unknownMasked, secrets } = stitchFrames(capture);
-  // The record context: the enclosing row, list item, article or tree item, and a fingerprint of its content computed
-  // from the layout snapshot. Without layout for the frame, no context is stored.
   let contextMissing = false;
   const contextOf = (node: ONode, ancestors: ONode[]): RefPrint['context'] => {
     const container = [...ancestors]
@@ -105,7 +86,6 @@ export function buildObservation(capture: Capture, registry: RefRegistry, option
         loaderId: node.loaderId,
         backendNodeId: node.backendNodeId!,
       },
-      // Refs from layout signals are revalidated by tag, text digest and name sources.
       node.layout ? 'layout' : 'ax',
       node.layout
         ? {
@@ -140,7 +120,6 @@ export function buildObservation(capture: Capture, registry: RefRegistry, option
     selected = node ? [node] : [];
     if (!node) notices.push('The scope element is not in the current page.');
   }
-  // The window: needs layout geometry; a scoped snapshot is printed whole.
   const v = capture.viewport;
   const spans = capture.layout && v ? nodeSpans(roots, capture, docs) : null;
   const viewportSpan = v ? { top: v.scrollY, bottom: v.scrollY + v.height } : null;
@@ -164,7 +143,6 @@ export function buildObservation(capture: Capture, registry: RefRegistry, option
   const all = renderLines(selected);
   let lines: RenderedLine[];
   if (spans && viewportSpan) {
-    // Lines farthest from the viewport are cut first.
     const cut = budgetByDistance(all, spans, viewportSpan, options.budget);
     lines = cut.lines;
     if (cut.cutLines) {
@@ -194,7 +172,6 @@ export function buildObservation(capture: Capture, registry: RefRegistry, option
   for (const [reason, urls] of byReason) {
     notices.push(`… ${urls.length} frame${urls.length > 1 ? 's' : ''} not captured: ${reason}.`);
   }
-  // Captured content left out because its iframe is not in the outline (for example inside aria-hidden).
   const lost = orphans.filter(o => o.status === 'captured').length;
   if (lost)
     notices.push(

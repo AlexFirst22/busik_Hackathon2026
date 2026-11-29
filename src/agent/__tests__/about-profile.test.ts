@@ -1,10 +1,8 @@
-// About me goes into the profile as fields, once per change: the forms and the agent then use those fields everywhere.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ScriptedModel } from '@src/llm';
 import { profileStorage, profileValue } from '@src/store/profile';
 import { aboutSyncStorage, applyAbout, parseAbout, syncAbout, textHash } from '../about-profile';
 
-// chrome.storage.local in memory, so the reader reads back what it wrote.
 const store: Record<string, unknown> = {};
 beforeAll(() => {
   (globalThis as { chrome?: unknown }).chrome = {
@@ -76,7 +74,6 @@ describe('reading About me', () => {
     expect(profileValue(profile, 'priezvisko')).toBe('Коваль');
     expect(profileValue(profile, 'datum_narodenia')).toBe('14.03.1994');
     expect(profile.first_name.source).toBe('about');
-    // The same text is not read again.
     await syncAbout(chat);
     expect(calls).toBe(1);
   });

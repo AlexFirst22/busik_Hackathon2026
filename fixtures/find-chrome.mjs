@@ -1,5 +1,3 @@
-// The Chrome for Testing build the browser scripts launch: CHROME_PATH, or the stable build that pnpm install-chrome
-// put in ~/.cache/puppeteer/chrome, never a beta or canary build another project left in the shared cache.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';

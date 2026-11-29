@@ -1,12 +1,5 @@
-// What can be attached: shared by the panel, which checks a file before writing it to the blob store, and the
-// worker, which checks it again before using it.
-
 export const MAX_FILE = 25 * 1024 * 1024;
 export const MAX_CONVERSATION = 100 * 1024 * 1024;
-/**
- * The most files and screenshots one request to the model carries, the newest; so a message takes at most this many
- * files too.
- */
 export const MAX_FILES = 16;
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
@@ -27,7 +20,6 @@ const DOCUMENT_EXTENSIONS = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|pages|numb
 
 export type AttachmentKind = 'image' | 'text';
 
-/** What a file is, or why it cannot be attached. */
 export function attachmentKind(
   name: string,
   mimeType: string,

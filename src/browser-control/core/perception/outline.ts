@@ -1,7 +1,3 @@
-// Perception tier 1: the accessibility capture turned into an outline.
-// Cleaning follows the port's buildHierarchicalTree and cleanStructuralNodes (structural wrappers collapse,
-// text that repeats a name is dropped); the outline adds states and values, stitches frames under their iframe,
-// masks sensitive values, and states every omission.
 import type { SessionId } from '../ports';
 import type { AXNode } from './ax';
 import { cleanText, nameOf, property, roleOf, valueOf } from './ax';
@@ -12,7 +8,6 @@ import type { LayoutDocument } from './layout';
 import { enrichFrame } from './enrich';
 import { siteOf } from '../site';
 
-/** Roles that get a ref (agent-browser's interactive roles, plus Chrome's role for <summary>). */
 export const INTERACTIVE_ROLES = new Set([
   'button',
   'link',
@@ -35,7 +30,6 @@ export const INTERACTIVE_ROLES = new Set([
   'DisclosureTriangle',
 ]);
 
-/** Containers that never get a ref from focusability alone. */
 const NOT_ACTIONABLE_WHEN_FOCUSABLE = new Set([
   'RootWebArea',
   'WebArea',
@@ -64,10 +58,8 @@ const NOT_ACTIONABLE_WHEN_FOCUSABLE = new Set([
   'scrollbar',
 ]);
 
-/** Roles whose value is printed, and whose children (the value's text) are not. */
 const VALUE_ROLES = new Set(['textbox', 'searchbox', 'spinbutton', 'slider', 'combobox']);
 
-/** Structural roles that are printed only when they carry a name. */
 const TRANSPARENT_UNLESS_NAMED = new Set([
   'generic',
   'none',
@@ -102,10 +94,6 @@ const TRANSPARENT_UNLESS_NAMED = new Set([
   'definition',
   'blockquote',
 ]);
-/**
- * Cells are transparent even with a name: the row's label carries their text. Tables used for layout (Chrome's
- * layoutTable roles, as on Hacker News) are presentation, like generic wrappers.
- */
 const ALWAYS_TRANSPARENT = new Set([
   'LayoutTable',
   'LayoutTableRow',
@@ -142,11 +130,9 @@ export function displayRole(raw: string): string {
 
 export interface ONode {
   kind: 'element' | 'text';
-  /** Chrome's role, as revalidation compares it. */
   rawRole: string;
   role: string;
   name: string;
-  /** Chrome's name, when `name` has a masked value replaced in it: compared at revalidation, never printed. */
   rawName?: string;
   value?: string;
   masked?: boolean;
@@ -158,14 +144,9 @@ export interface ONode {
   sessionId: SessionId;
   loaderId: string;
   url?: string;
-  /** Shown after the line, for example why a frame was not captured. */
   note?: string;
-  /** An iframe whose document is on another site than the page's. */
   site?: string;
-  /** An iframe whose document was not captured (ad frames excepted): what it shows is unknown, so a screenshot
-   *  blanks it. */
   unseen?: boolean;
-  /** Set for nodes found or made actionable by layout signals (tier 2): revalidated by tag and text digest. */
   layout?: { tag: string; digest: string; names: string };
   children: ONode[];
 }
@@ -198,29 +179,15 @@ function statesOf(node: AXNode, raw: string): string[] {
 function isActionable(node: AXNode, raw: string, name: string): boolean {
   if (!node.backendDOMNodeId) return false;
   if (INTERACTIVE_ROLES.has(raw)) return true;
-  // A focusable element with a name and no interactive role: a custom control (tier 2 finds more).
   return property(node, 'focusable') === true && !!name && !NOT_ACTIONABLE_WHEN_FOCUSABLE.has(raw);
 }
 
-/**
- * How deep the outline goes. Real pages stay far below it; the HTML parser itself stops nesting at 512, and only script
- * builds deeper trees. The outline is built by recursion, and a service worker's stack overflows a few hundred levels
- * further down, so deeper parts are cut and the observation says so.
- */
 export const MAX_TREE_DEPTH = 256;
 
-/** Field roles whose value can be a credential; their attributes decide masking (capture.ts looks them up). */
 const MASKABLE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
-/** Options, whose labels can be secrets in a sensitive select; a listbox's attributes are looked up too. */
 const OPTION_ROLES = new Set(['option', 'MenuListOption']);
 const SELECT_ROLES = new Set(['listbox', 'combobox']);
 
-/**
- * Masks the options of a select by the rule of select read-backs (`isSensitiveLabel`): a card number anywhere, and in a
- * sensitive select a label without letters. The accessibility tree gives no option value, so a label that repeats a
- * coded value is masked only when it has no letters. A masked option is printed without a ref and without its text: the
- * agent selects through the select's own ref with `set`, whose errors and read-backs mask the same way.
- */
 function maskOptions(nodes: ONode[], sensitiveSelect: boolean): void {
   for (const n of nodes) {
     if (OPTION_ROLES.has(n.rawRole)) {
@@ -236,18 +203,11 @@ function maskOptions(nodes: ONode[], sensitiveSelect: boolean): void {
 }
 
 export interface TreeStats {
-  /** Subtrees cut below MAX_TREE_DEPTH. */
   deepCut: number;
-  /** Field values masked because the field's attributes were not read (fail closed). */
   unknownMasked?: number;
-  /** The values masked, as they would appear in text: the result filter replaces them wherever they are printed. */
   secrets?: string[];
 }
 
-/**
- * The field facts of a frame, completed from the layout snapshot's attributes for fields the capture did not look up
- * (past its lookup limit, or when the lookup failed).
- */
 export function completeFieldFacts(frame: FrameCapture, doc: LayoutDocument | undefined): Record<string, FieldFacts> {
   if (!doc) return frame.fields;
   let fields = frame.fields;
@@ -270,11 +230,9 @@ export function completeFieldFacts(frame: FrameCapture, doc: LayoutDocument | un
   return fields;
 }
 
-/** Converts one frame's AX nodes into outline nodes (the frame's document children). */
 export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut: 0 }): ONode[] {
   const byId = new Map(frame.nodes.map(n => [n.nodeId, n]));
   const base = { frameId: frame.frameId, sessionId: frame.sessionId, loaderId: frame.loaderId };
-  /** The values masked so far, in document order, as they would appear inside a name. */
   const secrets: string[] = [];
 
   const convert = (id: string, depth: number): ONode[] => {
@@ -310,7 +268,6 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
     const actionable = isActionable(node, raw, name);
     if (raw === 'RootWebArea') return kids();
     if (raw === 'paragraph') {
-      // A paragraph prints as one text line, unless it holds something actionable such as a link.
       const children = kids();
       if (hasActionable(children)) return children;
       const text = cleanText(rawText(node));
@@ -350,7 +307,6 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
       const value = valueOf(node);
       if (value !== undefined && value !== '') {
         const facts = frame.fields[String(node.backendDOMNodeId)];
-        // A field whose attributes were not read could be a password or a one-time code: masked (fail closed).
         const unknown = !facts && MASKABLE_ROLES.has(raw);
         if (unknown) stats.unknownMasked = (stats.unknownMasked ?? 0) + 1;
         if (unknown || isSensitiveField(facts, name, value)) {
@@ -362,10 +318,8 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
           out.value = value;
         }
       }
-      // The value's own text is not repeated; an expanded combobox keeps its popup's options.
       children = raw === 'combobox' && states.includes('expanded') ? children.filter(c => c.kind === 'element') : [];
     }
-    // Options of a sensitive select, and card numbers in any select, are masked.
     if (OPTION_ROLES.has(raw)) {
       maskOptions([out], false);
       if (out.masked) children = [];
@@ -373,9 +327,6 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
       maskOptions(children, isSensitiveField(frame.fields[String(node.backendDOMNodeId)], name, ''));
     }
     if (raw === 'row' && !name) out.name = cleanText(collectText(children)).slice(0, 120);
-    // Chrome puts the value of a text field into the name of an element that is named from its content and contains
-    // the field (a custom radio or tab wrapping it, a heading). A value masked inside this element, or its own, is
-    // replaced in its name too; the name as Chrome gave it is kept for revalidation, never printed.
     const inside = secrets.slice(before).filter(secret => out.name.includes(secret));
     if (inside.length) {
       out.rawName = out.name;
@@ -389,7 +340,6 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
     return [out];
   };
 
-  /** Text of an AX subtree as the page spells it, spaces included. */
   const rawText = (node: AXNode, depth = 0): string => {
     if (roleOf(node) === 'StaticText') return nameOf(node);
     if (depth > MAX_TREE_DEPTH) return '';
@@ -402,9 +352,6 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
   const root = frame.nodes.find(n => !n.parentId) ?? frame.nodes[0];
   if (!root) return [];
   const tree = convert(root.nodeId, 0);
-  // Elsewhere in the frame (an element whose `aria-labelledby` points at the field), only a value with a digit in
-  // it is replaced: a card number or a code. A value made of letters could be a word of an unrelated control's name,
-  // which the gate classifies.
   scrubNames(
     tree,
     secrets.filter(secret => /\d/.test(secret)),
@@ -426,14 +373,12 @@ function scrubNames(nodes: ONode[], secrets: string[]): void {
   }
 }
 
-/** Masked values of one or two characters (a digit, a month) are not searched for in names: they would match by chance. */
 const MIN_SECRET_LENGTH = 3;
 
 function hasActionable(nodes: ONode[]): boolean {
   return nodes.some(n => n.actionable || hasActionable(n.children));
 }
 
-/** Text of a subtree in document order: text nodes and element names. */
 export function collectText(nodes: ONode[]): string {
   const parts: string[] = [];
   const walk = (n: ONode) => {
@@ -451,19 +396,13 @@ const norm = (s: string) =>
     .trim()
     .toLowerCase();
 
-/**
- * Drops text that only repeats a name: text inside an element whose name contains it (a button's label, a row's
- * cells), and a label's text next to the control it names.
- */
 function dedupeText(nodes: ONode[], ancestorNames: string[]): ONode[] {
   const siblingNames = new Set(nodes.filter(n => n.kind === 'element' && n.name).map(n => norm(n.name)));
   const out: ONode[] = [];
   for (const n of nodes) {
     if (n.kind === 'text') {
       const t = norm(n.name);
-      // A label's text next to the control it names is dropped, also when it is only part of the name.
       const partOfSibling = t.length >= 3 && [...siblingNames].some(name => name.includes(t));
-      // Separators and punctuation alone ("|", "·", "›") carry nothing for an agent.
       if (!/[\p{L}\p{N}]/u.test(t)) continue;
       if (!t || siblingNames.has(t) || partOfSibling || ancestorNames.some(a => a.includes(t))) continue;
       out.push(n);
@@ -476,13 +415,11 @@ function dedupeText(nodes: ONode[], ancestorNames: string[]): ONode[] {
 }
 
 export interface LayoutSummary {
-  /** Frames enriched by the layout snapshot. */
   frames: number;
   added: number;
   promoted: number;
 }
 
-/** Decodes the raw layout snapshots of a capture, by frame ID. */
 export function decodeLayout(capture: Capture): Map<string, LayoutDocument> {
   const out = new Map<string, LayoutDocument>();
   for (const raw of Object.values(capture.layout ?? {}))
@@ -490,7 +427,6 @@ export function decodeLayout(capture: Capture): Map<string, LayoutDocument> {
   return out;
 }
 
-/** An iframe element: the frame it is in and its backend node. */
 export interface FrameOwner {
   frameId: string;
   backendNodeId: number;
@@ -503,23 +439,14 @@ export interface StitchedFrame {
   reason?: string;
 }
 
-/** Builds every frame and places each child frame's content under its owner iframe (the port's injectSubtrees). */
 export function stitchFrames(capture: Capture): {
   roots: ONode[];
-  /** Frames with no place in the outline: not captured, or captured with content whose iframe is not in it. */
   orphans: StitchedFrame[];
-  /**
-   * Iframe elements whose frame could not be placed under them (the iframe is not in the outline, for example inside
-   * `aria-hidden`): their content is not shown, so a screenshot paints over them. Ad frames are left out.
-   */
   unplaced: FrameOwner[];
   layout: LayoutSummary;
   docs: Map<string, LayoutDocument>;
-  /** Subtrees left out because they were nested deeper than MAX_TREE_DEPTH. */
   deepCut: number;
-  /** Field values masked because their attributes were not read. */
   unknownMasked: number;
-  /** The values the outline masks, for the result filter. */
   secrets: string[];
 } {
   const depthStats: TreeStats = { deepCut: 0, unknownMasked: 0, secrets: [] };
@@ -555,14 +482,12 @@ export function stitchFrames(capture: Capture): {
   const unplaced: FrameOwner[] = [];
   const captured = new Set(capture.frames.filter(f => f.status === 'captured').map(f => f.frameId));
   const pageSite = siteOf(capture.frames[0]?.url ?? '');
-  // Parents come before children in tree order, so owner nodes exist by the time a child is placed.
   for (const frame of capture.frames.slice(1)) {
     const owner =
       frame.parentFrameId && frame.ownerBackendNodeId !== null
         ? owners.get(`${frame.parentFrameId}|${frame.ownerBackendNodeId}`)
         : undefined;
     if (!owner) {
-      // Inside a frame that was not captured, the outer frame's own iframe is painted over already.
       if (
         frame.parentFrameId &&
         captured.has(frame.parentFrameId) &&
@@ -570,7 +495,6 @@ export function stitchFrames(capture: Capture): {
         !frame.adFrame
       )
         unplaced.push({ frameId: frame.parentFrameId, backendNodeId: frame.ownerBackendNodeId });
-      // A captured frame with content is left out of the outline: the observation reports it.
       if (frame.status !== 'captured' || trees.get(frame.frameId)?.length) {
         orphans.push({ frameId: frame.frameId, url: frame.url, status: frame.status, reason: frame.reason });
       }
@@ -600,10 +524,6 @@ export function stitchFrames(capture: Capture): {
   };
 }
 
-/**
- * Cuts children deeper than `max` levels of the stitched outline, without recursion: each frame is within the limit
- * on its own, but frames inside frames add up. Returns how many subtrees were cut.
- */
 function cutDeeperThan(roots: ONode[], max: number): number {
   let cut = 0;
   const stack: Array<[ONode, number]> = roots.map(n => [n, 1]);
@@ -619,12 +539,8 @@ function cutDeeperThan(roots: ONode[], max: number): number {
   return cut;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Refs
-
 export type AssignRef = (node: ONode, nth: number | null, ancestors: ONode[]) => string;
 
-/** Gives every actionable node a ref, in document order. `nth` counts same role and name within a frame. */
 export function assignRefs(roots: ONode[], assign: AssignRef): void {
   const counts = new Map<string, number>();
   const keyOf = (n: ONode) => `${n.frameId}|${n.rawRole}|${n.name}`;
@@ -645,9 +561,6 @@ export function assignRefs(roots: ONode[], assign: AssignRef): void {
   };
   roots.forEach(r => walk(r, []));
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Rendering
 
 const LANDMARKS = new Set([
   'navigation',
@@ -680,7 +593,6 @@ const LANDMARKS = new Set([
   'status',
 ]);
 
-/** Keeps actionable nodes, headings, and the named or landmark containers around them. */
 export function interactiveOnly(nodes: ONode[]): ONode[] {
   const out: ONode[] = [];
   for (const n of nodes) {
@@ -734,10 +646,6 @@ export interface Budgeted {
   cutRefs: number;
 }
 
-/**
- * Applies the character budget before the known set is recorded, so the printed refs and the accepted refs are
- * the same set. Without geometry (tier 1), lines are cut from the end of the document.
- */
 export function applyBudget(lines: RenderedLine[], budget: number): Budgeted {
   let used = 0;
   let i = 0;

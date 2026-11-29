@@ -1,6 +1,3 @@
-// The user during a run, in the panel: a message typed while the agent works is queued and delivered as steering; Stop
-// gives queued messages back to the composer; there is no Take over, and a message after Stop carries the task on;
-// Continue after the turn cap.
 import { getRun } from '@src/store/conversations';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -35,7 +32,6 @@ defineCheck({
     const body = async () => (await panel(id, 'read')).body;
     const report: Record<string, unknown> = {};
     try {
-      // 1. Queue and steering: the second message waits while the first turn works, then reaches the model.
       await scriptReplies([
         { toolCalls: [{ name: 'read', input: {} }], delayMs: 1500 },
         { text: 'Answered with the steering.' },
@@ -46,7 +42,6 @@ defineCheck({
       report.queued = (await until(body, b => b.includes('Sent when the current action finishes'), 'queued')).includes(
         'Also count the words',
       );
-      // The queue is in the run record too, so a worker restart would hand it back.
       const scope = (await chrome.storage.session.get('nb.scope'))['nb.scope'] as
         { tabs: Record<string, { conversationId: string }> } | undefined;
       const stored = await getRun(scope?.tabs[id]?.conversationId ?? '');
@@ -60,7 +55,6 @@ defineCheck({
         'done 1',
       );
 
-      // 2. Stop: the queued message comes back to the composer.
       await scriptReplies([{ text: 'Slow', delayMs: 4000 }]);
       await panel(id, 'type-send', { text: 'Take your time' });
       await sleep(300);
@@ -79,8 +73,6 @@ defineCheck({
       );
       await panel(id, 'fill', { label: 'Ask anything…', text: '' });
 
-      // 3. There is no Take over: while a run works the panel offers Stop, not Take over. Stop
-      // gives the page back, Recent tasks opens again, and a message afterwards carries the task on.
       const status = async () => (await panel(id, 'read')).status;
       await scriptReplies([{ text: 'Slow again', delayMs: 4000 }, { text: 'Carried on after Stop.' }]);
       await panel(id, 'type-send', { text: 'Work on it' });
@@ -93,7 +85,6 @@ defineCheck({
       await panel(id, 'click', { label: 'Stop' });
       await until(status, s => s === 'Stopped', 'stopped');
       report.historyOpenAfterStop = !(await panel(id, 'read')).disabled?.includes('History');
-      // Stop says so in the transcript, and the next run's model is told the last one was stopped.
       report.stopNotice = (await panel(id, 'read')).body.includes('What should Byrokrat do instead?');
       await panel(id, 'type-send', { text: 'Carry on' });
       await waitForText(id, 'Carried on after Stop.');
@@ -101,7 +92,6 @@ defineCheck({
       report.stopNoteSent = JSON.stringify(afterStop.at(-1)).includes('the user stopped the run');
       await until(status, s => s === 'Done', 'done 3');
 
-      // 4. The turn cap and Continue.
       const settings = (await chrome.storage.local.get('nb.settings'))['nb.settings'] ?? {};
       await chrome.storage.local.set({ 'nb.settings': { ...settings, turnCap: 1 } });
       await scriptReplies([

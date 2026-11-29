@@ -30,7 +30,6 @@ describe('keys the gate classifies', () => {
     expect(keyMode('NumpadEnter', text)).toBe('enter');
     expect(keyMode('Enter', textarea)).toBe('enter');
     expect(keyMode('Enter', { tag: 'select', type: 'select-one' })).toBe('enter');
-    // Enter in a checkbox submits its form implicitly; Space toggles it.
     expect(keyMode('Enter', checkbox)).toBe('enter');
     expect(keyMode('Space', checkbox)).toBe('activate');
     expect(keyMode('NumpadEnter', button)).toBe('activate');

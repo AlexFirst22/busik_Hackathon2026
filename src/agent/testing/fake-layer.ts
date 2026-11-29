@@ -1,5 +1,3 @@
-// The fake layer of the agent's unit tests: returns prepared results per
-// call and records every call with its arguments.
 import type { PendingModal, Result, TabsData } from '@src/browser-control';
 import type { HandoverRequest, HostPort, LayerPort } from '../ports';
 

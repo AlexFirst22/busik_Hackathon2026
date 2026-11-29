@@ -1,8 +1,3 @@
-// Voice input in headless Chrome, with Chrome's fake microphone (a tone, allowed without a prompt) and the fixture
-// server's fake OpenAI voice model. With no voice model chosen, the microphone button says to choose one in Settings;
-// Settings → Providers → Voice input offers the OpenAI provider's voice model once it has a key; a recording then
-// reaches the voice model as WAV and its text lands in the message box. The microphone page renders. Speaking in two
-// languages to a real voice model is checked by hand.
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 import { FIXTURE_PROVIDER, openPanelTab, panel, seedFixtureModel } from './panel-chat';
@@ -46,7 +41,6 @@ defineCheck({
     });
     const report: Record<string, unknown> = {};
 
-    // No voice model: the button is there and says where to choose one.
     let view = await openPanelTab();
     report.micButton = ((await panel(view.id!, 'read')).buttons ?? []).includes('Voice input');
     await panel(view.id!, 'click', { label: 'Voice input' });
@@ -56,7 +50,6 @@ defineCheck({
     report.noModelImage = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
     await chrome.tabs.remove(view.id!);
 
-    // Settings: without a key nothing can be chosen; with one, the OpenAI provider's voice model is offered.
     const settings = await chrome.tabs.create({ url: chrome.runtime.getURL('/options.html#providers'), active: true });
     await waitForLoad(settings.id!);
     await sleep(1200);
@@ -80,12 +73,10 @@ defineCheck({
     };
     report.savedModel = saved?.voiceModel?.model === 'gpt-transcribe' && saved?.dictationLanguage === 'en-US';
 
-    // Record from the fake microphone, stop, and the fake voice model's text lands in the message box.
     await fetch(`${FIXTURES}/__llm/reset`, { method: 'POST' });
     view = await openPanelTab();
     await panel(view.id!, 'fill', { label: 'Ask anything…', text: 'Please' });
     await panel(view.id!, 'click', { label: 'Voice input' });
-    // Recording starts once Chrome opens the microphone; then a second of the fake microphone's tone is recorded.
     let recording = await panel(view.id!, 'read');
     for (let i = 0; i < 50 && !(recording.buttons ?? []).includes('Stop recording'); i++) {
       await sleep(100);

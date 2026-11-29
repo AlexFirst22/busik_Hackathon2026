@@ -1,5 +1,3 @@
-// A file a site gives is recognised as a file, by its type, headers or name, and the same file is one file whatever
-// its token; the agent's notes say it is done.
 import { describe, expect, it } from 'vitest';
 import { fileByHeaders, fileByName, fileKey, savedNote, unsavedNote } from '../file-capture';
 

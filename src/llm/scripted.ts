@@ -1,30 +1,21 @@
-// The scripted model: a fake provider that returns prepared replies, so the loop can be tested with no network and no
-// randomness. Each `doStream` call takes the next reply, or asks a function for it; every request is recorded, so tests
-// can check what the model was sent.
 import type { LanguageModel } from 'ai';
 import type { ChatModel } from './providers';
 
 export interface ScriptedReply {
   text?: string;
   toolCalls?: Array<{ name: string; input: unknown; id?: string }>;
-  /** Default: 'tool-calls' when there are calls, else 'stop'. */
   finish?: 'stop' | 'length' | 'tool-calls' | 'content-filter' | 'error' | 'other';
   usage?: { input: number; output: number; reasoning?: number };
-  /** Rejected before anything streams, as a provider's HTTP error would be. */
   error?: unknown;
-  /** Sent as an error part after the text, as a stream cut off part way. */
   streamError?: unknown;
-  /** Waits this long before finishing; aborting the request ends the wait. */
   delayMs?: number;
 }
 
-/** A request as the provider received it. */
 export interface ScriptedCall {
   prompt: Array<{ role: string; content: unknown }>;
   tools: Array<{ name: string; description?: string }>;
   toolChoice?: unknown;
   maxOutputTokens?: number;
-  /** The SDK's reasoning option as the provider received it. */
   reasoning?: string;
 }
 
@@ -38,7 +29,6 @@ export class ScriptedModel {
     this.#script = script;
   }
 
-  /** Adds replies to the end of a list script. */
   push(...replies: ScriptedReply[]): void {
     if (Array.isArray(this.#script)) this.#script.push(...replies);
   }
@@ -51,7 +41,6 @@ export class ScriptedModel {
     return reply;
   }
 
-  /** The model as the AI SDK takes it (a LanguageModelV4). */
   get model(): LanguageModel {
     const doStream = async (options: {
       prompt: ScriptedCall['prompt'];

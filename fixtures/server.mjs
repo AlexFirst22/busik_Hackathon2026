@@ -1,38 +1,3 @@
-// Fixture server for the browser control layer. node:http only.
-//
-// It listens on every loopback address, so the same pages answer on three sites:
-//   http://localhost:8787   the main site
-//   http://127.0.0.1:8787   a second site: frames from it are cross-site, and it plays the denied site
-//   http://[::1]:8787       a third site, for frames nested two deep across sites
-//
-// Endpoints
-//   GET  /<file>                  static pages from fixtures/pages
-//   GET  /redirect?to=<url>       302 to <url>; every hop is counted
-//   POST /submit                  accepts a form post and records its body
-//   GET  /api/slow?ms=<n>         answers after n ms (max 30 s)
-//   GET  /__requests              request counters per host, method and path, and recorded posts
-//   POST /__reset                 clears the counters
-//   GET  /__autorun/job           the next queued autorun job, once (204 when none)
-//   POST /__autorun/progress      one check report from an autorun build
-//   POST /__autorun/report        the final reports of an autorun build
-//   POST /__llm/v1/chat/completions  a fake OpenAI-compatible model: streams the next scripted reply, or echoes
-//   GET  /__llm/v1/models         lists the fake model, and one whose entry states its facts
-//                                 (refused with a 401, as a wrong key is, for the key `wrong-key`)
-//   POST /__llm/v1/audio/transcriptions  a fake OpenAI voice model: answers a fixed sentence for any WAV recording
-//   GET  /__llm/transcriptions    what the fake voice model received (model, language, file type, size), newest last
-//   POST /__llm/script            replaces the queue of scripted replies ({ replies: [...], rejectReasoning? }); with
-//                                 rejectReasoning, a request that carries reasoning_effort is refused with a 400 that
-//                                 names the field and takes no reply; with maxTokens, a request whose max_tokens is
-//                                 above it is refused with a 400 that names max_tokens and takes no reply; with
-//                                 contextLimit, a request whose messages, tools and max_tokens come to more tokens
-//                                 (characters / 4) is refused as vLLM does, stating the limit. A reply's
-//                                 reasoningTokens go in its usage
-//   GET  /__llm/requests          the requests the fake model received (newest last)
-//   POST /__llm/reset             clears the queue and the recorded requests
-//   GET  /download?name=<file>    a small text file sent as an attachment (GET or POST), for the download report
-//   GET  /__llm/api/ps            Ollama's list of loaded models: the fake model with a 12,288-token context
-//   GET  /__live/keys             provider keys from this process's environment, only when NB_LIVE=1 (for the
-//                                 live provider check; keys are never written to a file)
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -50,11 +15,9 @@ const TYPES = {
   '.png': 'image/png',
 };
 
-/** Counters keyed by "host method path". Internal /__ endpoints are not counted. */
 const counters = new Map();
 const posts = [];
 const autorunJobs = [];
-/** The fake model: replies to give, in order, and the requests it received. */
 const llm = { replies: [], requests: [], transcriptions: [], rejectReasoning: false, maxTokens: 0, contextLimit: 0 };
 export const autorunEvents = new EventEmitter();
 
@@ -155,7 +118,6 @@ async function handle(req, res) {
     posts.push({ host: req.headers.host, body, at: new Date().toISOString() });
     return send(res, 200, `<!doctype html><title>Submitted</title><h1>Submitted</h1><pre>${escapeHtml(body)}</pre>`);
   }
-  // A file the page downloads: sent as an attachment, by GET or by a form's POST.
   if (path === '/download') {
     const name = (url.searchParams.get('name') ?? 'nb-dl-report.txt').replace(/[^\w.-]/g, '_');
     if (req.method === 'POST') await readBody(req);
@@ -174,8 +136,6 @@ async function handle(req, res) {
   return serveStatic(res, path);
 }
 
-// A fake OpenAI-compatible model, so the extension's provider path can be checked with no network and no key.
-// A scripted reply is { text?, toolCalls?: [{ name, input }], finish?, status?, error?, delayMs? }.
 async function handleLlm(req, res, path) {
   if (path === '/__llm/script' && req.method === 'POST') {
     const script = JSON.parse((await readBody(req)) || '{}');
@@ -196,7 +156,6 @@ async function handleLlm(req, res, path) {
   }
   if (path === '/__llm/transcriptions') return send(res, 200, llm.transcriptions);
   if (path === '/__llm/v1/audio/transcriptions' && req.method === 'POST') {
-    // Multipart form data, read as bytes and split at its boundary; the file must be 16 kHz mono 16-bit PCM WAV.
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks);
@@ -258,7 +217,6 @@ async function handleLlm(req, res, path) {
       object: 'list',
       data: [
         { id: 'fixture-model', object: 'model' },
-        // A model whose entry states facts, as Kimi's list does.
         {
           id: 'fixture-model-info',
           object: 'model',
@@ -320,7 +278,6 @@ async function handleLlm(req, res, path) {
     })}\n\n`;
   res.write(chunk({ role: 'assistant' }));
   const text = reply.text ?? '';
-  // A few deltas, so streaming is exercised.
   for (const piece of text.match(/[\s\S]{1,12}/g) ?? []) {
     res.write(chunk({ content: piece }));
     await new Promise(r => setTimeout(r, 15));
@@ -365,7 +322,6 @@ export function startServer(port = PORT) {
   });
   return new Promise((resolveServer, reject) => {
     server.once('error', reject);
-    // '::' with dual-stack answers on localhost, 127.0.0.1 and [::1].
     server.listen({ port, host: '::', ipv6Only: false }, () => resolveServer(server));
   });
 }

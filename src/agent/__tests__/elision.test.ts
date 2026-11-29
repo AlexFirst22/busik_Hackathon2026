@@ -76,14 +76,12 @@ describe('step 1: elision', () => {
     const plan = planElision([first, old1, old2, new1, later]);
     expect(plan.map(p => p.targetId)).toEqual([first.id, old1.id]);
     expect(plan[1].replacement).toBe('[tab 1 rev 2: page content elided]');
-    // Applied, the user's words stay and the stub takes the attached part's place.
     const edits = plan.map(p => e({ type: 'context_edit', targetId: p.targetId, replacement: p.replacement }));
     const messages = toModelMessages([first, old1, old2, new1, later, ...edits], { vision: false });
     const userText = JSON.stringify(messages[0]);
     expect(userText).toContain('Compare the prices');
     expect(userText).toContain('[tab 1 rev 1: page content elided]');
     expect(userText).not.toContain('outline outline');
-    // Nothing is elided twice.
     expect(planElision([first, old1, old2, new1, later, ...edits])).toEqual([]);
   });
 });
@@ -129,18 +127,15 @@ describe('a long run on a 16k window', () => {
       emit: () => undefined,
       turnCap: 40,
       mode: () => 'auto',
-      // The header's time line counts toward each request; a fixed zone keeps the sizes the same on every machine.
       timeZone: 'UTC',
     });
     const end = await loop.run();
     expect(end.status).toBe('done');
     const branch = await activeBranch(c.id);
     expect(branch.filter(x => x.type === 'context_edit').length).toBeGreaterThan(3);
-    // Every request stayed under the hard limit, counted from its characters.
     for (const call of scripted.calls) expect(JSON.stringify(call.prompt).length / 4).toBeLessThan(hardLimit(profile));
     const last = JSON.stringify(scripted.calls.at(-1)!.prompt);
     expect(last).toContain(`outline rev ${rev} `.repeat(20));
-    // Older outlines reached the model as stubs. Compaction can fall just before the last request, so any request counts.
     expect(scripted.calls.some(call => JSON.stringify(call.prompt).includes('page content elided'))).toBe(true);
     expect(last).toContain('Read every page.');
     expect(last).toContain('click · [a1] button «Next» · pointer · dispatched');

@@ -49,7 +49,6 @@ describe('PromptBroker', () => {
       ['c1', 1],
       ['c1', 0],
     ]);
-    // A late answer has no effect.
     expect(await b.answer(open.prompt.id, 'decline')).toBe(false);
   });
 

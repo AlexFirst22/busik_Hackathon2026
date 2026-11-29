@@ -1,6 +1,3 @@
-// Coordinates across frames. DOM.getContentQuads, DOM.getBoxModel and Input.dispatchMouseEvent use viewport
-// coordinates of the session's root frame; DOM.getNodeForLocation takes document coordinates, so the session's scroll
-// offset is added before every hit test (as measured in Chrome).
 import type { CdpPort, FrameRecord, SessionId } from './ports';
 
 export interface Point {
@@ -43,7 +40,6 @@ export async function scrollOffset(cdp: CdpPort, sessionId: SessionId): Promise<
   return { x: m.cssLayoutViewport.pageX, y: m.cssLayoutViewport.pageY };
 }
 
-/** Hit test at a viewport point of the session's root frame. */
 export async function nodeAtViewportPoint(
   cdp: CdpPort,
   sessionId: SessionId,
@@ -62,7 +58,6 @@ export async function nodeAtViewportPoint(
   }
 }
 
-/** The frame whose session owns `frame` as its root: the nearest ancestor-or-self on a different session than its parent. */
 export function sessionRoot(frames: FrameRecord[], frame: FrameRecord): FrameRecord {
   const byId = new Map(frames.map(f => [f.frameId, f]));
   let current = frame;
@@ -73,23 +68,14 @@ export function sessionRoot(frames: FrameRecord[], frame: FrameRecord): FrameRec
   }
 }
 
-/** The viewport of a session's root frame in CSS pixels, scrollbars included (the probe's `viewport`). */
 export type ViewportOf = (root: FrameRecord) => Promise<{ width: number; height: number }>;
 
 export interface ChainStep {
-  /** The session root frame the point is in at this level. */
   frame: FrameRecord;
   point: Point;
-  /** The owner iframe element of `frame` in the parent session, when there is one. */
   owner?: { sessionId: SessionId; backendNodeId: number; frameId: string };
 }
 
-/**
- * Converts a viewport point of `frame`'s session up to the tab's top-level viewport, one process boundary at a time:
- * the owner iframe's content quad in the parent session, scaled by the child viewport's size.
- * `viewportOf` gives that size with the frame's scrollbars, which the iframe's content quad includes and the layout
- * viewport of `Page.getLayoutMetrics` does not. Returns every level, nearest first; the last point is top-level.
- */
 export async function chainToTop(
   cdp: CdpPort,
   frames: FrameRecord[],
@@ -119,8 +105,6 @@ export async function chainToTop(
       point: p,
       owner: { sessionId: parent.sessionId, backendNodeId, frameId: parent.frameId },
     });
-    // The point's position in the child viewport, as fractions, placed on the owner's content quad (top-left,
-    // top-right, bottom-right, bottom-left): right for a scaled or rotated iframe too.
     const c = model.content;
     const fx = p.x / Math.max(1, viewport.width);
     const fy = p.y / Math.max(1, viewport.height);
@@ -132,7 +116,6 @@ export async function chainToTop(
   }
 }
 
-/** A node's first quad, converted to top-level viewport coordinates (null when it has no box). */
 export async function topLevelQuad(
   cdp: CdpPort,
   frames: FrameRecord[],

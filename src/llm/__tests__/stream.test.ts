@@ -140,7 +140,6 @@ describe('a refused output limit', () => {
         error: { message: `max_tokens is too large: ${max}. This model supports at most 4000 completion tokens` },
       }),
     );
-  /** A model that takes at most `most` output tokens and refuses more, naming max_tokens. */
   const takesAtMost = (most: number) =>
     new ScriptedModel(call =>
       (call.maxOutputTokens ?? 0) > most ? { error: refusal(call.maxOutputTokens!) } : { text: 'ok' },
@@ -158,7 +157,6 @@ describe('a refused output limit', () => {
     expect(result.text).toBe('ok');
     expect(scripted.calls.map(c => c.maxOutputTokens)).toEqual([16_384, 8192, 4096, 2048]);
     expect(result.outputLimit).toBe(2048);
-    // Halving is not an attempt.
     expect(result.attempts).toBe(1);
     expect(scripted.calls.every(c => JSON.stringify(c.prompt) === JSON.stringify(scripted.calls[0].prompt))).toBe(true);
   });
@@ -222,7 +220,6 @@ describe('a refused output limit', () => {
       [400, 'Malformed input request: #/maxTokens: 20000 is not less or equal to 8192'],
       [422, 'max_new_tokens must be <= 4096'],
       [400, "Unsupported value: 'max_output_tokens' must be at most 4096"],
-      // Groq names the context window beside the limit; it is still a refused limit, not a refusal for size.
       [
         400,
         '`max_tokens` must be less than or equal to `8192`, the maximum value for `max_tokens` is less than the `context_window` for this model',

@@ -1,6 +1,3 @@
-// What a vendor's model API says about a model: read when the model is tested, before any probe, at no cost in tokens.
-// One parser reads the fields any of the APIs return; a field the API does not state is left out, for the next source
-// to say.
 import { bedrockRequest } from './connection';
 import { openAICompatibleBaseUrl } from './providers';
 import type { ModelSpec } from './providers';
@@ -16,10 +13,6 @@ const positive = (...values: unknown[]) => values.find((v): v is number => typeo
 const bool = (...values: unknown[]) => values.find((v): v is boolean => typeof v === 'boolean');
 const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined);
 
-/**
- * The facts in one model's record, whichever vendor wrote it: Anthropic, Gemini, OpenRouter, an OpenAI-compatible
- * server's list (DeepSeek, Kimi, Mistral), Ollama's `/api/show` or LM Studio's `/api/v0/models`.
- */
 export function factsFrom(record: Json): ApiFacts {
   const caps = obj(record.capabilities);
   const capList = list(record.capabilities);
@@ -44,7 +37,6 @@ export function factsFrom(record: Json): ApiFacts {
     record.max_tokens,
     record.outputTokenLimit,
     record.max_output_tokens,
-    // Groq's list states it at the top of each model's record; OpenRouter's under its top provider.
     record.max_completion_tokens,
     obj(record.top_provider)?.max_completion_tokens,
   );
@@ -60,7 +52,6 @@ export function factsFrom(record: Json): ApiFacts {
   );
   if (vision !== undefined) facts.vision = vision;
 
-  // "Reasons" only from a field about an effort or thinking; a bare `reasoning` parameter is not enough.
   const reasons = bool(
     thinking || effort ? thinking?.supported === true || effort?.supported === true : undefined,
     record.thinking,
@@ -71,9 +62,6 @@ export function factsFrom(record: Json): ApiFacts {
   );
   if (reasons !== undefined) facts.reasons = reasons;
 
-  // None only where the API says so: Anthropic's disabled thinking, OpenRouter's `none` or its mandatory flag.
-  // Anthropic's "cannot be disabled" is not read as None refused: the SDK sends None to Sonnet 5.5 as its between-tools
-  // mode, which the API takes; the row or the None probe decides.
   const acceptsNone = bool(
     obj(obj(thinking?.types)?.disabled)?.supported === true ? true : undefined,
     efforts?.includes('none') ? true : reasoning?.mandatory === true ? false : undefined,
@@ -82,10 +70,6 @@ export function factsFrom(record: Json): ApiFacts {
   return facts;
 }
 
-/**
- * Reads the model's API. Null when the kind has none that says anything (OpenAI), the request fails, or the model is
- * not in the answer.
- */
 export async function readModelInfo(
   spec: Pick<ModelSpec, 'kind' | 'modelName' | 'apiKey' | 'baseUrl'>,
   fetchFn: typeof fetch = fetch,
@@ -107,8 +91,6 @@ export async function readModelInfo(
     case 'openai':
       return null;
     case 'bedrock': {
-      // The list of foundation models, which listing models already reads, says what each model takes in. A profile
-      // is looked up by its id without the region group (`global.`, `apac.`), which is how AWS names them.
       let models: Json[] = [];
       try {
         models = ((await bedrockRequest(spec, fetchFn)('/foundation-models')).modelSummaries as Json[]) ?? [];
@@ -136,7 +118,6 @@ export async function readModelInfo(
     case 'ollama': {
       const root = (openAICompatibleBaseUrl(kind, spec.baseUrl) ?? '').replace(/\/v1$/, '');
       record = await get(`${root}/api/show`, { method: 'POST', body: JSON.stringify({ model: modelName }) });
-      // The window is detection's, which reads the loaded one.
       if (record) record = { capabilities: record.capabilities };
       break;
     }

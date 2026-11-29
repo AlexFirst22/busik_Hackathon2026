@@ -1,4 +1,3 @@
-// Settings → Shortcuts: add, edit, pin and delete saved shortcuts.
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMemo, useState } from 'react';
 import { deleteShortcut, setPinned } from '@src/store/shortcuts';

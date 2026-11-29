@@ -5,7 +5,6 @@ import { epochLabel, KnownSet, lookupRef, randomEpochLabel, RefRegistry, reserve
 import type { NodeKey, RefPrint, RefRecord, Shown } from '../refs';
 
 const print = (name = 'OK'): RefPrint => ({ role: 'button', name, tag: '', text: '', nth: null, context: null });
-/** What an observation shows for records: their source and print as of now. */
 const shownOf = (...records: RefRecord[]): Array<[string, Shown]> =>
   records.map(r => [r.ref, { source: r.source, print: r.print }]);
 const key = (tabId: number, backendNodeId: number, frameId = 'F', loaderId = 'L1'): NodeKey => ({
@@ -75,7 +74,6 @@ describe('epoch labels', () => {
       expect(epoch.prefix).toMatch(/^[A-Z]{12}$/);
     }
     expect(first.prefix).not.toBe(second.prefix);
-    // No label from either lifetime matches the other.
     const a = new RefRegistry(first);
     const b = new RefRegistry(second);
     const labelsA = new Set([1, 2, 3].map(n => a.assign(key(1, n), 'ax', print()).ref));
@@ -136,7 +134,6 @@ describe('ref registry (refs fail closed)', () => {
     ]);
     const inChild = registry.assign(key(1, 10, 'child', 'C1'), 'ax', print());
     known.replace(1, shownOf(inChild));
-    // After a reload the child frame comes back with a new frame ID.
     registry.reconcile(1, [
       { frameId: 'main', loaderId: 'M2' },
       { frameId: 'child2', loaderId: 'C2', parentFrameId: 'main' },
@@ -215,15 +212,12 @@ describe('ref registry (refs fail closed)', () => {
     const mine = new KnownSet();
     const theirs = new KnownSet();
     const record = registry.assign(key(1, 10), 'ax', print('Preview'));
-    // What an observation showed is copied when it is shown, so a later capture cannot change it.
     const shownThen = shownOf(record);
     mine.replace(1, shownThen);
-    // Another session's capture, or a capture of mine that did not print the ref, sees the node renamed.
     registry.assign(key(1, 10), 'ax', print('Delete account'));
     theirs.replace(1, shownOf(record));
     expect(lookupRef(registry, mine, record.ref).print.name).toBe('Preview');
     expect(lookupRef(registry, theirs, record.ref).print.name).toBe('Delete account');
-    // A reused observation shows its own print again: the baseline stays "Preview".
     mine.add(1, shownThen);
     expect(lookupRef(registry, mine, record.ref).print.name).toBe('Preview');
   });

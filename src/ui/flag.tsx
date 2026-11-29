@@ -1,9 +1,6 @@
-// A country's flag, as a picture: Windows draws no flag emoji. The SVGs come from country-flag-icons (MIT), each its
-// own file in the build, so a page loads only the flags it shows.
 import { countryName } from '@src/store/countries';
 
 const FILES = import.meta.glob<string>('../../node_modules/country-flag-icons/3x2/*.svg', {
-  // Kept as files, not inlined into the page's code: a page loads only the flags it shows.
   query: '?no-inline',
   import: 'default',
   eager: true,
@@ -13,12 +10,10 @@ const BY_CODE: Record<string, string> = Object.fromEntries(
   Object.entries(FILES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4).toUpperCase(), url]),
 );
 
-/** Whether a flag exists for a country code. */
 export function hasFlag(code: string | undefined): boolean {
   return !!code && code in BY_CODE;
 }
 
-/** The flag of `code` at `width` pixels, 3:2, with a hairline so white flags show on white; a globe for none. */
 export function Flag({ code, width = 20, className = '' }: { code?: string; width?: number; className?: string }) {
   const src = code ? BY_CODE[code.toUpperCase()] : undefined;
   const height = Math.round((width * 2) / 3);

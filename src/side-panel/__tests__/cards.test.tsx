@@ -1,4 +1,3 @@
-// Cards: fixed titles and lines are the extension's, whatever the agent writes; page text is plain text.
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Cards, containsCardNumber, plain } from '../Cards';
@@ -50,7 +49,6 @@ describe('cards', () => {
     expect(html).toMatch(/<h2[^>]*>Send this\?<\/h2>/);
     expect(html).toContain('Agent&#x27;s purpose (its own words): Send the reply');
     expect(html).toContain('>Allow on this site<');
-    // The button no longer names the site, so the card's own line does.
     expect(html).toContain('on mail.example.com');
   });
 

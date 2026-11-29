@@ -1,6 +1,3 @@
-// A notice card: something the user has to fix before a feature works, such as no model or a blocked microphone. It is
-// set apart from the agent's cards (Cards.tsx): neutral colours, a thin border and no Approve, so it never reads as the
-// agent waiting for an answer.
 import type { ReactNode } from 'react';
 import { t } from '@src/ui/i18n';
 import { CloseIcon } from '@src/ui/icons';
@@ -14,11 +11,8 @@ export function NoticeCard({
 }: {
   title: string;
   children: ReactNode;
-  /** One button that fixes it, such as opening Settings. */
   action?: { label: string; run: () => void };
-  /** A close button at the top right; without it the card stays until the cause is gone. */
   onClose?: () => void;
-  /** Read out at once, for a notice that follows something the user just did. */
   alert?: boolean;
 }) {
   return (

@@ -1,6 +1,3 @@
-// The model-API parser over recorded answers: Anthropic, Gemini and OpenRouter as they answered on 2026-10-10, and
-// DeepSeek, Kimi, Mistral, Ollama and LM Studio in their documented shapes; and the reader's requests with a mocked
-// fetch.
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { factsFrom, readModelInfo } from '../model-info';
@@ -39,7 +36,6 @@ const openrouter = (reasoning: object, params = ['reasoning', 'reasoning_effort'
 
 describe('factsFrom', () => {
   it('reads the facts from Anthropic, None only when it can be disabled', () => {
-    // "Thinking cannot be disabled" is left unknown: the SDK has another None for some models (Sonnet 5.5).
     expect(factsFrom(ANTHROPIC_OPUS_5_5)).toEqual({
       contextWindow: 1_000_000,
       maxOutput: 128_000,
@@ -56,7 +52,6 @@ describe('factsFrom', () => {
   });
 
   it("reads Groq's output limit at the top of a model's record", () => {
-    // Groq's documented /models shape.
     const groq = {
       id: 'meta-llama/llama-4-scout-17b-16e-instruct',
       object: 'model',
@@ -69,20 +64,16 @@ describe('factsFrom', () => {
   });
 
   it("reads OpenRouter's explicit efforts and mandatory flag, and not a bare parameter", () => {
-    // GPT-5.5: none among the supported efforts.
     expect(
       factsFrom(openrouter({ mandatory: false, supported_efforts: ['xhigh', 'high', 'medium', 'low', 'none'] })),
     ).toEqual({ contextWindow: 1_000_000, maxOutput: 128_000, vision: true, reasons: true, acceptsNone: true });
-    // Sonnet 5.5: reasoning is mandatory.
     expect(factsFrom(openrouter({ mandatory: true, supported_efforts: ['high', 'low'] }))).toMatchObject({
       reasons: true,
       acceptsNone: false,
     });
-    // Kimi K3: not mandatory, but none is not listed, so None stays unknown.
     const kimi = factsFrom(openrouter({ mandatory: false, supported_efforts: ['max', 'high', 'low'] }));
     expect(kimi.reasons).toBe(true);
     expect(kimi.acceptsNone).toBeUndefined();
-    // Qwen Omni: a budget, no effort parameter: nothing about reasoning.
     const omni = factsFrom(openrouter({ mandatory: false, supports_max_tokens: true }, ['reasoning', 'tools']));
     expect(omni.reasons).toBeUndefined();
   });
@@ -137,9 +128,7 @@ describe('readModelInfo', () => {
     expect(await read('apac.amazon.nova-micro-v1:0')).toEqual({ vision: false });
     expect(await read('amazon.nova-micro-v1:0')).toEqual({ vision: false });
     expect(await read('global.moonshotai.kimi-k3')).toEqual({ vision: true });
-    // Signed with an access key, too.
     expect(await read('global.anthropic.claude-sonnet-4-6', 'AKIAEXAMPLE:secret')).toEqual({ vision: true });
-    // An id the list does not hold leaves vision to the image probe.
     expect(await read('global.example.unknown-v1:0')).toBeNull();
     expect(urls.every(u => u === 'https://bedrock.ap-southeast-1.amazonaws.com/foundation-models')).toBe(true);
   });

@@ -1,4 +1,3 @@
-// Observe time with the full pipeline (snapshot through the controller) on the sites of the capture timing check.
 import type { SnapshotData } from '@src/browser-control';
 import { layer } from '../layer';
 import { attach } from '../spike-session';

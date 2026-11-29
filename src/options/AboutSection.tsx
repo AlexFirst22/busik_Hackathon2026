@@ -1,4 +1,3 @@
-// Settings → About: the version, the project's licence, and the open-source packages the extension ships with theirs.
 import { SettingsCard } from './SettingsCard';
 import { t } from '@src/ui/i18n';
 import { LICENCES } from './licences';

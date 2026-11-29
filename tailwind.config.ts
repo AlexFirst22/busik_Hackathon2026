@@ -38,7 +38,6 @@ export default {
         'nb-danger-faint': token('danger-faint'),
         'nb-danger-text': token('danger-text'),
       },
-      // SDS's Inter where the computer has it, else the system's sans (Segoe UI, SF Pro).
       fontFamily: {
         sans: [
           'Inter',
@@ -62,7 +61,6 @@ export default {
         ],
       },
       boxShadow: {
-        // SDS drop-shadow-100 and -400.
         soft: '0 1px 4px 0 rgb(var(--nb-shadow) / 0.1)',
         pop: '0 1px 4px -1px rgb(var(--nb-shadow) / 0.1), 0 4px 12px -4px rgb(var(--nb-shadow) / 0.1)',
       },

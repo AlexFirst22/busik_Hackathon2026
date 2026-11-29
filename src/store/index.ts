@@ -1,4 +1,3 @@
-// IndexedDB schema and stores, settings and keys.
 export * from './types';
 export * from './conversations';
 export * from './settings';

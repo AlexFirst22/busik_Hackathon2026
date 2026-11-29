@@ -1,18 +1,9 @@
-// Housekeeping for the Chrome for Testing that pnpm autorun starts, in Puppeteer's cache (~/.cache/puppeteer).
-//
-//   node fixtures/chrome.mjs install [--yes]   install the current stable release, then remove every other build
-//   node fixtures/chrome.mjs clean [--yes]     remove the whole cache (every browser Puppeteer downloaded)
-//
-// pnpm install-chrome runs install and pnpm clean-chrome runs clean. Both ask before deleting anything; --yes
-// answers for them, and without a terminal nothing is deleted. The cache is shared with other projects that use
-// Puppeteer; any of them downloads its browser again when needed.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 
-// The version of @puppeteer/browsers that puppeteer-core depends on, run without adding a dependency.
 const browsersCli = '@puppeteer/browsers@3.2.3';
 const cacheDir = join(homedir(), '.cache', 'puppeteer');
 const chromeDir = join(cacheDir, 'chrome');
@@ -25,7 +16,6 @@ function confirm(question) {
     console.log('No terminal to ask in; nothing removed (pass --yes to remove).');
     return Promise.resolve(false);
   }
-  // End of input (Ctrl-D) and Ctrl-C close the prompt and count as no.
   return new Promise(resolve => {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     let answer = '';
@@ -38,7 +28,6 @@ function confirm(question) {
   });
 }
 
-// pnpm dlx through the pnpm that runs this script (npm_execpath), so corepack pnpm works without a global pnpm.
 function dlx(args) {
   const execPath = process.env.npm_execpath;
   const [cmd, cmdArgs] = /\.[cm]?js$/.test(execPath ?? '')
@@ -54,7 +43,6 @@ function dlx(args) {
 
 if (command === 'install') {
   const out = dlx([browsersCli, 'install', 'chrome@stable', '--path', cacheDir, '--format', '{{buildId}} {{path}}']);
-  // The last line is the formatted result; pnpm's own progress comes before it.
   const [buildId, ...pathParts] = out.trim().split('\n').pop().split(' ');
   const executable = pathParts.join(' ');
   const installed = relative(chromeDir, executable).split(sep)[0];
@@ -62,8 +50,6 @@ if (command === 'install') {
     throw new Error(`Unexpected install output, nothing removed: ${out.trim()}`);
   }
   console.log(`Chrome for Testing ${buildId}: ${executable}`);
-  // Keep exactly the build just installed, whatever its platform or channel; files such as .metadata (the stable
-  // alias of @puppeteer/browsers) are kept too.
   const others = readdirSync(chromeDir, { withFileTypes: true })
     .filter(d => d.isDirectory() && d.name !== installed)
     .map(d => d.name);

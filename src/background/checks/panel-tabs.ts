@@ -1,5 +1,3 @@
-// Tabs of a conversation, end to end: its group, a tab the agent opens (in the background while the user is elsewhere),
-// a tab shared with @, a tab dragged out, and deleting the conversation.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -47,13 +45,11 @@ defineCheck({
       report.group = group.title;
       report.groupTabs = inGroup.length;
       if (!agentTab) throw new Error('the agent’s tab is not in the group');
-      // The chip follows the page as it loads: its title, not the blank page the tab was opened on.
       report.agentChip = await until(
         async () => (await panel(id, 'read')).body.split('\n').find(l => l.startsWith('Effects')),
         line => line !== undefined,
         'the agent’s chip shows its page title',
       );
-      // At a side panel's width, each chip stays one line tall: only the title is cut.
       const layout = (): Promise<{ innerWidth: number; tabChips: Array<{ text: string; height: number }> }> =>
         chrome.runtime.sendMessage({ nbTest: 'panel', tabId: id, op: 'layout' });
       const { innerWidth } = await layout();
@@ -65,12 +61,10 @@ defineCheck({
       report.narrowWidth = narrow.innerWidth;
       report.chipHeights = chipHeights;
       if (chipHeights.some(h => h > 30)) throw new Error(`a tab chip wraps at ${narrow.innerWidth} px: ${chipHeights}`);
-      // Nobody was watching the conversation's tabs: the visible tab is still the user's.
       const [visible] = await chrome.tabs.query({ active: true, windowId: view.windowId });
       report.visibleAfterOpen = visible.id === view.id ? 'user' : visible.url;
       if (visible.id !== view.id) throw new Error('the agent’s tab came to the front');
 
-      // Share a tab with @.
       await panel(id, 'fill', { label: 'Ask anything…', text: '@Fixt' });
       await sleep(400);
       await panel(id, 'click', { label: 'Fixtures' });
@@ -86,7 +80,6 @@ defineCheck({
       );
       report.chips = chips.split('\n').filter(l => /Fixtures|Effects/.test(l));
 
-      // Dragged out of the group: unshared, and the chip goes.
       await chrome.tabs.ungroup(other.id!);
       await until(
         async () => (await panel(id, 'read')).body,
@@ -94,7 +87,6 @@ defineCheck({
         'chip gone after drag out',
       );
 
-      // Delete the conversation in Recent tasks and close the agent's tabs.
       await panel(id, 'click', { label: 'History' });
       await sleep(400);
       await panel(id, 'click', { label: 'Delete' });

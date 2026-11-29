@@ -1,5 +1,3 @@
-// Time the two raw capture calls on real sites, before anything is built on them: Accessibility.getFullAXTree per
-// frame and DOMSnapshot.captureSnapshot per session, several times each, with no cleaning or rendering.
 import { CdpTimeoutError, listFrames, PAGE_SESSION_ALIAS, sendRaw } from '@src/browser-control';
 import type { FrameInfo } from '@src/browser-control';
 import { call } from '../rpc';
@@ -22,7 +20,6 @@ export const DEFAULT_SITES = [
   'https://developer.mozilla.org/en-US/docs/Web/HTML/Element',
 ];
 
-/** The computed styles tier 2 needs (about ten). */
 export const SNAPSHOT_STYLES = [
   'display',
   'visibility',
@@ -39,11 +36,8 @@ export const SNAPSHOT_STYLES = [
 const CAPTURE_TIMEOUT_MS = 30_000;
 
 interface Iteration {
-  /** Wall time with every call of the iteration started at once. */
   parallelMs: number;
-  /** Sum of the AX calls, one after another. */
   axSequentialMs: number;
-  /** Sum of the snapshot calls, one after another. */
   snapshotSequentialMs: number;
 }
 
@@ -100,7 +94,6 @@ export async function measureSite(url: string, iterations: number, settleMs: num
     const errors: string[] = [];
     const current = await chrome.tabs.get(tab.tabId);
 
-    // Domains are enabled once per session, as the layer will do.
     const [, enableMs] = await timed(() =>
       Promise.all(
         sessions.map(async s => {
@@ -113,7 +106,6 @@ export async function measureSite(url: string, iterations: number, settleMs: num
       ),
     );
 
-    // The first AX call after enabling builds the renderer's tree; timed separately.
     const [, firstAxMs] = await timed(() => Promise.all(frames.map(f => axCall(tab.tabId, f).catch(() => null))));
 
     let axNodes = 0;

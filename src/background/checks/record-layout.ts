@@ -1,4 +1,3 @@
-// Records raw DOMSnapshot payloads of fixture pages, for tier 2 unit tests.
 import { captureTier1 } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { attach } from '../spike-session';

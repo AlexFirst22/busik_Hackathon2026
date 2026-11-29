@@ -1,4 +1,3 @@
-// The probe in its isolated world, per frame and document, with nodes resolved into it.
 import type { ProbeState, Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { layer } from '../layer';

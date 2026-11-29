@@ -1,17 +1,13 @@
-// Perception tier 1 capture: Accessibility.getFullAXTree per frame, on the frame's session.
-// Observation is read-only: nothing here changes the page.
 import type { CdpPort, FrameRecord, SessionId, TopologyPort } from '../ports';
 import type { AXNode } from './ax';
 import { LAYOUT_STYLES } from './layout';
 import type { RawSnapshot } from './layout';
 import { roleOf, valueOf } from './ax';
 
-/** Limits: 20 frames, depth 5, minimum 10×10 px, ad frames skipped; 10 s per capture command. */
 export const FRAME_LIMITS = { maxFrames: 20, maxDepth: 5, minSize: 10 };
 export const CAPTURE_COMMAND_TIMEOUT_MS = 10_000;
 const MAX_FIELD_LOOKUPS = 300;
 
-/** DOM facts about a text field, read to decide masking (input type, autocomplete, name). */
 export interface FieldFacts {
   tag: string;
   type?: string;
@@ -21,12 +17,10 @@ export interface FieldFacts {
 }
 
 export interface FrameCapture extends FrameRecord {
-  /** The owner iframe element in the parent frame's document; null for the main frame. */
   ownerBackendNodeId: number | null;
   status: 'captured' | 'skipped' | 'failed';
   reason?: string;
   nodes: AXNode[];
-  /** Keyed by backend node ID. */
   fields: Record<string, FieldFacts>;
 }
 
@@ -37,17 +31,9 @@ export interface Viewport {
   height: number;
   contentWidth: number;
   contentHeight: number;
-  /**
-   * Device pixels per CSS pixel. The layout snapshot's bounds and scroll offsets are in device pixels; everything
-   * else here is in CSS pixels. Absent in captures recorded before it was read: 1.
-   */
   scale?: number;
 }
 
-/**
- * Device pixels per CSS pixel, from the two content sizes of `Page.getLayoutMetrics` (the deprecated one is in device
- * pixels). The longer side gives the better ratio.
- */
 export function deviceScale(metrics: {
   contentSize?: { width: number; height: number };
   cssContentSize: { width: number; height: number };
@@ -65,14 +51,11 @@ export interface Capture {
   title: string;
   frames: FrameCapture[];
   viewport: Viewport | null;
-  /** Tier 2: the raw layout snapshot of each session (key: session ID, '' for the root), when it was captured. */
   layout?: Record<string, RawSnapshot>;
-  /** Why tier 2 is missing, when it is. */
   layoutError?: string;
   ms: number;
 }
 
-/** Domains the layer enables once per session and never disables. */
 export async function enableDomains(cdp: CdpPort, sessionId: SessionId, enabled: Set<string>): Promise<void> {
   const key = sessionId ?? '';
   if (enabled.has(key)) return;
@@ -90,7 +73,6 @@ function attributes(list: string[] | undefined): Record<string, string> {
 
 async function fieldFacts(cdp: CdpPort, sessionId: SessionId, nodes: AXNode[]): Promise<Record<string, FieldFacts>> {
   const targets = nodes
-    // A listbox has no value, but its attributes decide whether its options are masked (outline.ts).
     .filter(
       n => !n.ignored && n.backendDOMNodeId && ((FIELD_ROLES.has(roleOf(n)) && valueOf(n)) || roleOf(n) === 'listbox'),
     )
@@ -141,7 +123,6 @@ async function viewportOf(cdp: CdpPort): Promise<Viewport | null> {
   }
 }
 
-/** Decides which frames are captured, before any AX call. */
 async function planFrames(cdp: CdpPort, frames: FrameRecord[]): Promise<FrameCapture[]> {
   const byId = new Map(frames.map(f => [f.frameId, f]));
   const planned = new Map<string, FrameCapture>();
@@ -208,13 +189,10 @@ async function planFrames(cdp: CdpPort, frames: FrameRecord[]): Promise<FrameCap
 }
 
 export interface CaptureState {
-  /** Sessions whose domains are enabled; kept per attachment. */
   enabledSessions: Set<string>;
-  /** Test hook: make the layout snapshot fail, to check the tier 1 fallback (fixture set D). */
   failLayout?: boolean;
 }
 
-/** Tier 2: DOMSnapshot.captureSnapshot per session that has a captured frame. */
 async function captureLayout(
   cdp: CdpPort,
   frames: FrameCapture[],

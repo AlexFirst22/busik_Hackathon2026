@@ -1,6 +1,3 @@
-// Bright icons for the panel's header, drawn like emoji: flat colour fills with a dark navy outline, as the logo's
-// character is. Each sits in a 32-unit box; the button around it carries the label, so they are hidden from assistive
-// technology.
 import type { ReactNode } from 'react';
 
 const LINE = '#0f1f4d';
@@ -22,7 +19,6 @@ function Box({ size = 32, children }: { size?: number; children: ReactNode }) {
   );
 }
 
-/** Documents: an amber wallet with a blue card peeking out. */
 export function WalletColorIcon({ size }: { size?: number }) {
   return (
     <Box size={size}>
@@ -45,7 +41,6 @@ export function WalletColorIcon({ size }: { size?: number }) {
   );
 }
 
-/** Deadlines: a calendar page with a red top and blue days. */
 export function CalendarColorIcon({ size }: { size?: number }) {
   return (
     <Box size={size}>
@@ -62,7 +57,6 @@ export function CalendarColorIcon({ size }: { size?: number }) {
   );
 }
 
-/** New chat: a green speech bubble with a plus. */
 export function NewChatColorIcon({ size }: { size?: number }) {
   return (
     <Box size={size}>
@@ -77,7 +71,6 @@ export function NewChatColorIcon({ size }: { size?: number }) {
   );
 }
 
-/** Recent tasks: a yellow clock with a blue arrow turning back. */
 export function HistoryColorIcon({ size }: { size?: number }) {
   return (
     <Box size={size}>
@@ -89,7 +82,6 @@ export function HistoryColorIcon({ size }: { size?: number }) {
   );
 }
 
-/** Settings: a violet gear with a white centre. */
 export function SettingsColorIcon({ size }: { size?: number }) {
   const teeth = [0, 45, 90, 135, 180, 225, 270, 315];
   return (
@@ -114,7 +106,6 @@ export function SettingsColorIcon({ size }: { size?: number }) {
   );
 }
 
-/** Explain this page: a magnifying glass over a page. */
 export function ExplainColorIcon({ size = 18 }: { size?: number }) {
   return (
     <Box size={size}>

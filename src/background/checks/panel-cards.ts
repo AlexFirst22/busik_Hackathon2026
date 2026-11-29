@@ -1,5 +1,3 @@
-// A write card in the panel, end to end: the fake model asks to click "Send" on a fixture page, the layer classifies
-// it, the PromptBroker routes the card to the conversation's panel, the user allows it there, and the run finishes.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -18,7 +16,6 @@ defineCheck({
           { name: 'click', input: { target: { role: 'button', name: 'Send' }, intent: 'Send the reply to Dana' } },
         ],
       },
-      // The form's handler changes nothing on screen, so the click leaves debt: a read clears it.
       { toolCalls: [{ name: 'snapshot', input: {} }] },
       { toolCalls: [{ name: 'done', input: { outcome: 'success', summary: 'The reply was sent.' } }] },
     ]);

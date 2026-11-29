@@ -1,5 +1,3 @@
-// The panel's end of the panel protocol. The port reconnects when the worker restarts, and subscribes again with the
-// last sequence number it saw, so it gets what it missed.
 import { PANEL_PORT_NAME } from '@src/ui/protocol';
 import type { PanelCommand, PanelEvent } from '@src/ui/protocol';
 
@@ -26,7 +24,6 @@ export class PanelClient {
     port.onDisconnect.addListener(() => {
       this.#port = null;
       if (this.#closed) return;
-      // The worker went away (restart, update): connect again and catch up.
       setTimeout(() => {
         if (this.#closed) return;
         const sub = this.#subscription;
@@ -67,10 +64,7 @@ export class PanelClient {
   }
 }
 
-/** The tab this panel belongs to: the active tab of its window when the panel loads. */
 export async function panelTabId(): Promise<number> {
-  // Unattended checks open the panel page in a tab of its own and name the tab it stands for. Only autorun builds read
-  // this; a normal build takes nothing from the address.
   if (import.meta.env.WXT_AUTORUN_URL) {
     const named = /[#&]tab=(\d+)/.exec(location.hash)?.[1];
     if (named) return Number(named);

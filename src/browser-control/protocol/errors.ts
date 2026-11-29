@@ -1,5 +1,3 @@
-// Error codes of the protocol. Every error says whether any input reached the page's handlers.
-
 export const ERROR_CODES = [
   'REF_UNKNOWN',
   'REF_NOT_PRESENTED',
@@ -40,7 +38,6 @@ export const ERROR_CODES = [
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-/** Hints for the agent. They say what to do next, never to retry blindly after a delivered action. */
 export const DEFAULT_HINTS: Record<ErrorCode, string> = {
   REF_UNKNOWN: 'This ref is not known (it may be from before a restart). Take a new snapshot and choose again.',
   REF_NOT_PRESENTED: 'This ref was not in the latest observation of its tab. Take a new snapshot and choose again.',
@@ -83,16 +80,11 @@ export const DEFAULT_HINTS: Record<ErrorCode, string> = {
   INTERNAL: 'An internal error occurred.',
 };
 
-/**
- * Hints for codes whose default hint assumes nothing reached the page, used when something did (a key sequence
- * stopped part way): the agent must look before acting again.
- */
 export const DELIVERED_HINTS: Partial<Record<ErrorCode, string>> = {
   INTERCEPTED:
     'Part of the input reached the page before the rest was stopped. Take a new snapshot to see what it did before acting again; repeating the action could repeat its effect.',
 };
 
-/** The hint for a code, given whether any input reached the page. */
 export function hintFor(code: ErrorCode, delivered: boolean | 'unknown'): string {
   return (delivered !== false ? DELIVERED_HINTS[code] : undefined) ?? DEFAULT_HINTS[code];
 }
@@ -100,20 +92,16 @@ export function hintFor(code: ErrorCode, delivered: boolean | 'unknown'): string
 export interface ProtocolError {
   code: ErrorCode;
   message: string;
-  /** Whether any input reached the page's handlers. False means a retry cannot cause a double effect. */
   delivered: boolean | 'unknown';
   hint: string;
-  /** Structured facts some codes carry: USER_STEP names its reason and target. */
   details?: unknown;
 }
 
-/** Thrown inside the layer and turned into a result at the controller boundary. */
 export class LayerError extends Error {
   readonly code: ErrorCode;
   readonly delivered: boolean | 'unknown';
   readonly hint: string;
   readonly details?: unknown;
-  /** What was done before the error, returned with it (fill_form's receipts of the fields already set). */
   readonly partial?: { data?: unknown; lines?: string[] };
 
   constructor(

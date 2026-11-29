@@ -1,8 +1,3 @@
-// The features without the optional Chrome permissions. `without-permissions` runs in the build with the product's
-// lists (`pnpm autorun --product-permissions`), where nothing grants the optional permissions, since a grant needs a
-// click. The agent's tabs are still grouped and the group is found again; a notification is skipped without an error;
-// the Save file card shows in Auto mode, and Save, clicked without a user's gesture, is refused by Chrome and leaves the
-// card open; a saved file shows no Open and no Show in folder; Settings → Permissions offers Allow.
 import { notifyFinished, notifyNeeds } from '@src/extension/notify';
 import { appendEntry } from '@src/store/conversations';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
@@ -10,8 +5,6 @@ import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 import { panel, scriptReplies, seedFixtureModel, waitForText } from './panel-chat';
 
-// The Allow button right after the card's last feature. A bare "Allow" also matches the site list's heading further
-// down the page, so the text before it is part of the match.
 const CARD_ALLOW = /to your Downloads folder\.\s*\nAllow\n/;
 
 async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean, what: string, tries = 60): Promise<T> {
@@ -61,7 +54,6 @@ defineCheck({
     const report: Record<string, unknown> = {};
     let settings: chrome.tabs.Tab | undefined;
     try {
-      // Tab groups: the agent's tab joins the start tab's group, and a second tab finds the same group again.
       const open = (path: string, summary: string) => [
         { toolCalls: [{ name: 'tabs', input: { action: 'open', url: `${FIXTURE_ORIGIN}/${path}` } }] },
         { toolCalls: [{ name: 'done', input: { outcome: 'success', summary } }] },
@@ -82,7 +74,6 @@ defineCheck({
       );
       report.groupFoundAgain = again.length === 3;
 
-      // Notifications: nothing is shown and nothing throws.
       const conversationId = await conversationOf(id);
       if (!conversationId) throw new Error('the start tab has no conversation');
       await notifyFinished(conversationId, true, id);
@@ -92,7 +83,6 @@ defineCheck({
       );
       report.notificationSkipped = true;
 
-      // Saving in Auto mode: the card still asks, and Save without a click is refused and leaves it open.
       await panel(id, 'select', { label: 'Mode', value: 'auto' }).catch(() => undefined);
       await scriptReplies([
         {
@@ -125,13 +115,11 @@ defineCheck({
       const after = await waitForText(id, 'Could not save the file.');
       report.cardClosedOnSkip = !after.body.includes('Save this file?');
 
-      // A saved file, written into the conversation here (nothing can be saved in this build): no Open, no Show.
       await appendEntry(conversationId, {
         type: 'ui',
         kind: 'download',
         data: { name: 'nb-check-saved.csv', downloadId: 1, bytes: 26 },
       });
-      // The panel is opened again, so it reads the conversation from the store.
       await chrome.tabs.update(view.id!, { url: 'about:blank' });
       await waitForLoad(view.id!);
       await chrome.tabs.update(view.id!, { url: chrome.runtime.getURL(`/sidepanel.html#tab=${id}`) });
@@ -146,7 +134,6 @@ defineCheck({
       report.savedFileShown = line >= 0;
       report.noOpenOrShow = !/\bOpen\b|Show in folder/.test(near);
 
-      // Settings → Permissions: the additional browser permissions card with Allow.
       settings = await chrome.tabs.create({ url: chrome.runtime.getURL('/options.html#permissions'), active: true });
       await waitForLoad(settings.id!);
       const page = await until(
@@ -163,7 +150,6 @@ defineCheck({
       report.settingsImage = await chrome.tabs.captureVisibleTab(settings.windowId, { format: 'png' });
       await chrome.tabs.remove(settings.id!);
       settings = undefined;
-      // Only errors from the optional APIs count; the layer's own (a debugger detached as a tab closes) are listed.
       const missing = errors.filter(e => /tabGroups|notifications|downloads|permission/i.test(e));
       report.errors = missing;
       report.otherErrors = errors.filter(e => !missing.includes(e));

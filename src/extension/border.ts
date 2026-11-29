@@ -1,71 +1,48 @@
-// The page border: while a run works, a soft glow around each page of its conversation tells the user where the agent
-// acts, with a pair of eyes at the top that look left and right. The worker puts one small function into the top frame of those pages; it draws an element the layer does not
-// see (on <html>, no pointer events, hidden from accessibility, its content in a closed shadow root). The border goes
-// away when the run stops working, fades out for the model's screenshots, and can be turned off in Settings.
 import { settingsStorage } from '@src/store/settings';
 import type { RunStatus } from '@src/store/types';
 
 export type BorderState = 'on' | 'hidden' | 'off';
 
 export interface BorderPorts {
-  /** The conversation a tab belongs to, if any. */
   conversationOf(tabId: number): Promise<string | null>;
-  /** A conversation's tabs. */
   tabsOf(conversationId: string): Promise<number[]>;
-  /** Every tab that belongs to a conversation. */
   scopedTabs(): Promise<number[]>;
-  /** The Settings switch. */
   enabled(): Promise<boolean>;
-  /** Runs `setBorder(state)` in the tab's top frame, or in one document of it; resolves when it has. */
   inject(tabId: number, state: BorderState, documentId?: string): Promise<void>;
 }
 
-/** How long a screenshot waits for the border to fade out; past it, the capture goes ahead. */
 export const HIDE_WAIT_MS = 300;
 
 export class PageBorder {
-  /** Conversations whose run is working now. */
   #running = new Set<string>();
-  /** Screenshots in progress, per tab. */
   #capturing = new Map<number, number>();
-  /** The fade out of a tab with screenshots in progress: they all wait for the same one. */
   #hiding = new Map<number, Promise<void>>();
 
   constructor(private readonly ports: BorderPorts) {}
 
-  /** At worker start: no run is working yet, so no page keeps a border from before. */
   async start(): Promise<void> {
     for (const tabId of await this.ports.scopedTabs()) this.#send(tabId, 'off');
   }
 
-  /** A run's status changed. Never waits on a page. */
   async status(conversationId: string, status: RunStatus): Promise<void> {
     if (status === 'running') this.#running.add(conversationId);
     else this.#running.delete(conversationId);
     for (const tabId of await this.ports.tabsOf(conversationId)) await this.#apply(tabId);
   }
 
-  /** Tabs joined or left a conversation. */
   async tabsChanged(added: number[], removed: number[]): Promise<void> {
     for (const tabId of added) await this.#apply(tabId);
     for (const tabId of removed) this.#send(tabId, 'off');
   }
 
-  /** A new document committed in a tab's top frame (a back-forward cache restore included). */
   async committed(tabId: number, documentId?: string): Promise<void> {
     if (await this.#wanted(tabId)) this.#send(tabId, this.#capturing.get(tabId) ? 'hidden' : 'on', documentId);
   }
 
-  /** The Settings switch changed. */
   async settingChanged(): Promise<void> {
     for (const tabId of await this.ports.scopedTabs()) await this.#apply(tabId);
   }
 
-  /**
-   * A screenshot of a tab: the border fades out first, waiting at most HIDE_WAIT_MS, and comes back after. A tab with
-   * no border is captured at once. Screenshots of one tab that overlap share one fade: a second 'hidden' would return
-   * at once while the first is still fading.
-   */
   async around<T>(tabId: number, capture: () => Promise<T>): Promise<T> {
     if (!(await this.#wanted(tabId))) return capture();
     const count = this.#capturing.get(tabId) ?? 0;
@@ -104,17 +81,11 @@ export class PageBorder {
     if (!this.#capturing.get(tabId)) this.#send(tabId, 'on');
   }
 
-  /** Started and not waited for: a page with a dialog open holds an injection until the dialog closes. */
   #send(tabId: number, state: BorderState, documentId?: string): void {
     void this.ports.inject(tabId, state, documentId).catch(() => undefined);
   }
 }
 
-/**
- * Runs in the page, in the extension's isolated world, passed whole to chrome.scripting.executeScript: it must not use
- * anything from outside its own body. It keeps its element on the isolated world's globalThis, which page script
- * cannot see, so later calls find it (a closed shadow root cannot be reached from its host).
- */
 export function setBorder(state: BorderState): Promise<void> | void {
   const KEY = '__migraPerunBorder';
   type Border = { host: HTMLElement; glow: HTMLElement; timer: ReturnType<typeof setInterval>; onHide: () => void };
@@ -162,10 +133,8 @@ export function setBorder(state: BorderState): Promise<void> | void {
       @media (prefers-reduced-motion: reduce) { .pupil { animation: none; } }
     </style><div class="glow"><div class="pulse"><div class="edge t"></div><div class="edge b"></div><div class="edge l"></div><div class="edge r"></div></div><div class="eyes"><div class="eye"><div class="pupil"></div></div><div class="eye"><div class="pupil"></div></div></div></div>`;
     document.documentElement.appendChild(host);
-    // A page kept in the back-forward cache keeps its DOM, and its timers wait: it must not keep a border.
     const onHide = () => remove();
     addEventListener('pagehide', onHide);
-    // When the extension is updated, reloaded, turned off or removed, its id is gone, and the border goes with it.
     const timer = setInterval(() => {
       if (!globalThis.chrome?.runtime?.id) remove();
     }, 2000);
@@ -178,7 +147,6 @@ export function setBorder(state: BorderState): Promise<void> | void {
     return;
   }
   if (glow.style.opacity === '0') return;
-  // A hidden tab paints nothing until the capture, so the border can go at once.
   if (document.visibilityState === 'hidden') {
     glow.style.transition = 'none';
     glow.style.opacity = '0';
@@ -190,7 +158,6 @@ export function setBorder(state: BorderState): Promise<void> | void {
     const finish = () => {
       if (done) return;
       done = true;
-      // One frame so the faded state is painted before the capture.
       requestAnimationFrame(() => resolve());
     };
     glow.addEventListener('transitionend', finish, { once: true });
@@ -199,7 +166,6 @@ export function setBorder(state: BorderState): Promise<void> | void {
   });
 }
 
-/** Puts `setBorder(state)` into the top frame of a tab, or into one document of it. */
 export async function injectBorder(tabId: number, state: BorderState, documentId?: string): Promise<void> {
   await chrome.scripting.executeScript({
     target: documentId ? { tabId, documentIds: [documentId] } : { tabId },
@@ -209,7 +175,6 @@ export async function injectBorder(tabId: number, state: BorderState, documentId
   });
 }
 
-/** New documents in a tab's top frame, and the Settings switch. Registered at worker start. */
 export function listenForBorder(border: PageBorder): void {
   chrome.webNavigation.onCommitted.addListener(details => {
     if (details.frameId === 0) void border.committed(details.tabId, details.documentId).catch(() => undefined);

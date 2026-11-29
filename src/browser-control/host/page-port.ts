@@ -1,5 +1,3 @@
-// Puppeteer's remaining jobs: keyboard input with its key definitions, navigation with load waits.
-// Screenshots are taken with a raw Page.captureScreenshot, which leaves the viewport untouched.
 import type { CdpPort, PagePort, ScreenshotOptions } from '../core/ports';
 import { LayerError } from '../protocol/errors';
 import { splitChord } from '../core/interaction/keys';
@@ -9,7 +7,6 @@ import type { KeyInput, Page } from './puppeteer';
 
 const MODIFIERS = new Set(['Alt', 'Control', 'Meta', 'Shift', 'ControlOrMeta']);
 
-/** Width and height from a PNG's IHDR chunk. */
 export function pngSize(base64: string): { width: number; height: number } {
   const header = atob(base64.slice(0, 44));
   const read = (offset: number) =>
@@ -50,7 +47,6 @@ export class PuppeteerPagePort implements PagePort {
     return { base64: data, ...pngSize(data) };
   }
 
-  /** A chord such as "Control+A": the same split as the gate's (core/interaction/keys.ts), modifiers mapped. */
   chord(keys: string): { modifiers: string[]; key: string } {
     const { modifiers: parts, key } = splitChord(keys);
     const isMac = /Mac/i.test(navigator.userAgent);

@@ -1,9 +1,3 @@
-// The probe: the only code that runs in the page. It runs in an isolated world, so the page cannot see or alter it, and
-// it never computes accessible names.
-//
-// `probeMain` must stay self-contained: it is turned into a string with Function.prototype.toString and evaluated
-// in the page, so it may not reference anything outside its own body (no imports, no module constants).
-
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export interface ProbeState {
@@ -12,62 +6,40 @@ export interface ProbeState {
   type: string;
   role: string;
   visible: boolean;
-  /** Not disabled, aria-disabled or inert, including through ancestors and fieldsets. */
   enabled: boolean;
-  /** An input, textarea or contenteditable that is not read-only (and not disabled). */
   editable: boolean;
   contentEditable: boolean;
   checked: boolean | 'mixed' | null;
   value: string | null;
   inShadow: boolean;
-  /** For masking decisions in core. */
   autocomplete: string;
   name: string;
   id: string;
-  /** A native select: whether several options can be selected. */
   multiple: boolean;
-  /** The element has focus (through shadow roots). */
   focused: boolean;
 }
 
-/** Structural facts for the sensitivity classifier; the probe never decides the category. */
 export interface FormFacts {
   tag: string;
   type: string;
-  /** class and test IDs (data-testid, data-test, data-qa), for the delete vocabulary. */
   classes: string;
   isLink: boolean;
-  /** A button with no type or type=submit, or an input of type submit or image, that has a form owner. */
   submitter: boolean;
-  /** A field Enter can submit from: an input that takes text, or a select. */
   field: boolean;
   form: null | {
-    /** The submitter's method and address (its formmethod and formaction, else the form's). */
     method: string;
     action: string;
-    /** role=search, a type=search input, or a single-field form submitted with GET. */
     search: boolean;
     fields: number;
-    /** Fields that block implicit submission in Chrome: text, search, url, tel, email, password, number. */
     blockingFields: number;
     hasSubmitButton: boolean;
-    /** The button Enter in this element submits through: for a text field the form's default button (its first
-     *  submit button in tree order, wherever it sits), for any other control the first one that is not disabled.
-     *  `name` is the probe's approximation; the gate adds Chrome's accessible name. */
     defaultButton: null | { name: string; disabled: boolean; accessibleName?: string };
   };
-  /** A money amount in the element or its parent (huashu's rule: wider containers gave false positives). */
   money: string;
-  /** A place to type text: a textarea, a contenteditable element, or an input that takes text. */
   textEntry: boolean;
-  /**
-   * A search field: type=search, role searchbox or combobox, inside role=search or a <search> element, or a name,
-   * placeholder or label that is search vocabulary.
-   */
   searchField: boolean;
 }
 
-/** Where activating an element (or pressing Enter in it) would navigate (policy layer 2). */
 export interface NavigationTarget {
   kind: 'link' | 'form';
   url: string;
@@ -78,17 +50,12 @@ export interface NavigationTarget {
 export interface OptionResult {
   ok: boolean;
   error?: 'NO_SUCH_OPTION' | 'AMBIGUOUS_OPTION';
-  /** Every option, for error messages; the controller decides what of it may be printed. */
   options: SelectedOption[];
-  /** Labels of the options selected when the events had run (a synchronous change handler included). */
   selected: string[];
-  /** The options the request matched, by index and value (their identity), with labels for display. */
   requested?: SelectedOption[];
-  /** Requested values that matched more than one option, or none. */
   problem?: string;
 }
 
-/** A select option: its index and value identify it; its label is for display. */
 export interface SelectedOption {
   index: number;
   value: string;
@@ -97,35 +64,20 @@ export interface SelectedOption {
 
 export interface HitVerdict {
   accepted: boolean;
-  /** inside: the target or a node inside it; label: a label of the target, off its interactive content;
-   *  nested: a separate control inside the target (a button inside a clickable card), which would take the click;
-   *  ancestor: an ancestor of the target would receive the click; other: anything else. */
   kind: 'inside' | 'label' | 'nested' | 'ancestor' | 'other';
 }
 
 export interface GuardReport {
-  /** none: no press reached this document; passed: the press hit the target; cancelled: it did not, and the
-   *  sequence was cancelled before any page handler ran. */
   verdict: 'none' | 'passed' | 'cancelled';
-  /** What was at the press point, when the guard cancelled. */
   hit: string;
-  /** Trusted event types seen while armed, in order (the first 100). */
   seen: string[];
-  /** Text mode: keydown and beforeinput events accepted at the target, so the controller can tell that each key or
-   *  insertion of a sequence arrived there. Pointer mode: press events (pointerdown, mousedown) accepted. */
   accepted?: number;
-  /** Text mode: keyups that arrived elsewhere after their key was accepted (the key's own default action, such as
-   *  Tab or a submission, moved focus); they are withheld from the page, and are not a failure. */
   strayKeyups?: number;
 }
 
-/** The text guard between two keys of a sequence. */
 export interface GuardStep extends GuardReport {
-  /** The guard is still installed (it lapses 4 s after the last step). */
   armed: boolean;
-  /** Focus is on the target now. */
   focusOk: boolean;
-  /** What has focus now. */
   focus: string;
 }
 
@@ -138,19 +90,10 @@ export interface ScrollInfo {
   clientWidth: number;
 }
 
-/** Page-level facts for effect evidence version 2. */
 export interface PageFacts {
-  /** Text of alert and live regions. */
   alerts: string[];
-  /** Validation messages of invalid fields. */
   invalid: string[];
-  /** Open dialogs and modal layers, described. */
   layers: string[];
-  /**
-   * The page's own messages, found without reading their words: alert roles and live regions, elements whose class or
-   * id names a message (error, alert, danger, warning, notice, flash, toast…), and short text drawn in red. `error`
-   * when the role, the class or the colour says it is an error or a warning.
-   */
   notices: Array<{ text: string; error: boolean }>;
 }
 
@@ -198,7 +141,6 @@ export interface ProbeApi {
   fileList(el: Element): FileInfo[];
 }
 
-/** A file input, for `upload`. */
 export interface FileInputFacts {
   isFileInput: boolean;
   multiple: boolean;
@@ -217,7 +159,6 @@ export function probeMain(): void {
   if (g.__nbProbe) return;
 
   let mutationCount = 0;
-  /** File bytes for `upload`, as base64 chunks by key, until the files are built. */
   const fileChunks = new Map<string, string[]>();
   try {
     new MutationObserver(records => {
@@ -231,7 +172,6 @@ export function probeMain(): void {
     for (let node: Element | null = el; node;) {
       if ((node as HTMLElement).inert) return true;
       if (node.getAttribute('aria-disabled') === 'true') return true;
-      // A disabled fieldset disables its controls, except those in its first legend.
       if (node.tagName === 'FIELDSET' && node !== el) {
         if ((node as HTMLFieldSetElement).disabled) {
           const legend = node.querySelector(':scope > legend');
@@ -245,38 +185,23 @@ export function probeMain(): void {
     return false;
   };
 
-  /** Parent in the composed tree: a shadow root's host, otherwise the parent node. */
   const composedParent = (n: Node): Node | null => {
     const p = n.parentNode;
     return p instanceof ShadowRoot ? p.host : p;
   };
   const INTERACTIVE =
     'a[href], button, input, select, textarea, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
-  /**
-   * A control of its own inside a target: native controls, links and the widget roles that activate. Content of an
-   * editing host is text, not a control (Chrome does not follow a link there), and controls inside a shadow tree are
-   * parts of their host.
-   */
   const NESTED_CONTROL =
     'a[href], button, input:not([type=hidden]), select, textarea, summary, iframe, frame, object, embed, [role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option]';
-  /**
-   * A form's own property or attribute. A control named `action`, `method`, `target` or `elements` shadows the
-   * property of that name on its form (`form.action` is then the control), so they are read through the prototype.
-   */
   const formProp = <K extends 'action' | 'method' | 'target' | 'elements'>(form: HTMLFormElement, name: K) =>
     Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, name)!.get!.call(form) as HTMLFormElement[K];
   const formAttr = (form: HTMLFormElement, name: string) => Element.prototype.getAttribute.call(form, name);
-  /** Fields that block implicit submission in Chrome when a form has no submit button (dates and times do not). */
   const BLOCKING = ['text', 'search', 'url', 'tel', 'email', 'password', 'number'];
   const isTextField = (e: Element) =>
     e.tagName === 'INPUT' && BLOCKING.includes((e as HTMLInputElement).type || 'text');
   const isSubmitterEl = (e: Element) =>
     (e.tagName === 'BUTTON' && ((e as HTMLButtonElement).type || 'submit') === 'submit') ||
     (e.tagName === 'INPUT' && ['submit', 'image'].includes((e as HTMLInputElement).type));
-  /**
-   * A form's submit buttons in tree order. `form.elements` leaves out image buttons, which are submit buttons too
-   * (and can be the default button), so they are added from the form's tree.
-   */
   const submittersOf = (owner: HTMLFormElement): Element[] => {
     const root = owner.getRootNode() as Document | ShadowRoot;
     const images = [...root.querySelectorAll('input[type=image]')].filter(i => (i as HTMLInputElement).form === owner);
@@ -286,26 +211,13 @@ export function probeMain(): void {
     return all.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
   };
 
-  /**
-   * The button Enter in `el` submits its form through. In a text field it is the form's default button, its first
-   * submit button, and a disabled one means no submission. In any other control (a checkbox, a radio, a select, a
-   * date or range field) Chrome clicks the first submit button that is not disabled.
-   */
   const enterButtonOf = (el: Element, owner: HTMLFormElement): Element | undefined => {
     const all = submittersOf(owner);
     return isTextField(el) ? all[0] : all.find(b => !b.matches(':disabled'));
   };
 
-  /**
-   * Elements whose content is never quoted in a message: a select's or a listbox's options and a textarea's text can be
-   * secrets.
-   */
   const UNQUOTED = new Set(['SELECT', 'TEXTAREA', 'DATALIST', 'OPTION', 'OPTGROUP', 'SCRIPT', 'STYLE', 'TEMPLATE']);
 
-  /**
-   * An element's rendered text for messages and evidence, whitespace collapsed, without the content of selects,
-   * textareas and options, as the layout's display text. Stops once it has more than `max` characters.
-   */
   const unquoted = (el: Element) => UNQUOTED.has(el.tagName) || el.getAttribute('role') === 'option';
   const shownText = (el: Element, max: number): string => {
     if (unquoted(el)) return '';
@@ -323,17 +235,12 @@ export function probeMain(): void {
     return out.length > max ? `${out.slice(0, max - 1)}…` : out;
   };
 
-  /** A control that holds a value: a text-like input, a textarea or a select (a button's value is its caption). */
   const holdsValue = (e: Element) =>
     e.tagName === 'TEXTAREA' ||
     e.tagName === 'SELECT' ||
     (e.tagName === 'INPUT' &&
       !['checkbox', 'radio', 'button', 'submit', 'reset', 'image'].includes((e as HTMLInputElement).type));
 
-  /**
-   * An approximation of an element's name, for the classifier only: never compared with Chrome's. A control that holds
-   * a value is named by its labels, never by what it holds.
-   */
   const nameOf = (e: Element) =>
     (
       e.getAttribute('aria-label') ||
@@ -361,19 +268,15 @@ export function probeMain(): void {
     report: GuardReport;
     remove: () => void;
     renew: (lifetimeMs: number) => void;
-    /** For the text guard: the element keys must go to, and its chain of shadow roots. */
     text?: { target: Element; roots: ShadowRoot[]; accepts: (hit: Element | null) => boolean };
   } | null = null;
-  /** The report of the last guard armed in this world, kept after it is removed so it can still be read. */
   let lastReport: GuardReport = { verdict: 'none', hit: '', seen: [] };
 
-  /** Shadow roots from the document down to the target's own root, so closed roots can be entered. */
   const rootsOf = (el: Element): ShadowRoot[] => {
     const roots: ShadowRoot[] = [];
     for (let root = el.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) roots.unshift(root);
     return roots;
   };
-  /** The element at a point, descending through the target's chain of shadow hosts (closed ones included). */
   const deepElementFromPoint = (x: number, y: number, roots: ShadowRoot[]): Element | null => {
     let el = document.elementFromPoint(x, y);
     for (const root of roots) {
@@ -382,7 +285,6 @@ export function probeMain(): void {
     }
     return el;
   };
-  /** The focused element, through the target's chain of shadow roots. */
   const deepActiveElement = (roots: ShadowRoot[]): Element | null => {
     let el = document.activeElement;
     for (const root of roots) {
@@ -405,8 +307,6 @@ export function probeMain(): void {
       clearTimeout(timer);
       if (guard?.remove === remove) guard = null;
     };
-    // A guard never outlives its action, even if the controller cannot disarm it (a dialog blocks the page). A key
-    // sequence renews it before every key, so it lasts as long as the sequence does.
     let timer = setTimeout(remove, lifetimeMs);
     const renew = (ms: number) => {
       clearTimeout(timer);
@@ -451,7 +351,6 @@ export function probeMain(): void {
       let value: string | null = null;
       if (tag === 'input' || tag === 'textarea' || tag === 'select') value = (el as HTMLInputElement).value;
       else if (contentEditable) value = (el as HTMLElement).innerText;
-      // visibility: hidden counts as not visible; opacity 0 does not (Playwright's rule).
       const visible =
         typeof (el as any).checkVisibility === 'function'
           ? (el as any).checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true })
@@ -475,18 +374,12 @@ export function probeMain(): void {
         focused: (() => {
           let a: Element | null = document.activeElement;
           while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
-          // Closed roots hide their active element from shadowRoot; compare through the target's own root too.
           const own = el.getRootNode() as Document | ShadowRoot;
           return a === el || own.activeElement === el;
         })(),
       };
     },
 
-    /**
-     * A native select: each requested value matches an option by value, then by label, then by normalized text. None is
-     * NO_SUCH_OPTION, several is AMBIGUOUS_OPTION; both list the options and change nothing. Otherwise the options are
-     * selected and input and change are dispatched.
-     */
     selectOption(el: Element, values: string[]) {
       const select = el as HTMLSelectElement;
       const options = [...select.options];
@@ -512,7 +405,6 @@ export function probeMain(): void {
           problem: values.join(', '),
         };
       }
-      // What was asked for is read before the events: a change handler may rewrite the option itself.
       const requested = picked.map(o => ({ index: o.index, value: o.value, label: o.label }));
       for (const o of options) o.selected = picked.includes(o);
       select.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -525,7 +417,6 @@ export function probeMain(): void {
       };
     },
 
-    /** Whether the element is a file input, and what it takes. */
     fileInputFacts(el: Element) {
       const input = el as HTMLInputElement;
       const isFileInput = el instanceof HTMLInputElement && input.type === 'file';
@@ -537,7 +428,6 @@ export function probeMain(): void {
       };
     },
 
-    /** Holds one base64 chunk of a file: a large file arrives in several calls. */
     fileChunk(_el: Element, key: string, chunk: string) {
       const chunks = fileChunks.get(key) ?? [];
       chunks.push(chunk);
@@ -545,10 +435,6 @@ export function probeMain(): void {
       return chunks.reduce((n, c) => n + c.length, 0);
     },
 
-    /**
-     * Builds the files from their chunks, puts them in the input through a DataTransfer and dispatches input and
-     * change, as a user's choice would. Returns what the input then holds.
-     */
     setFiles(el: Element, specs: Array<{ key: string; name: string; mimeType: string }>) {
       const input = el as HTMLInputElement;
       const transfer = new DataTransfer();
@@ -565,12 +451,10 @@ export function probeMain(): void {
       return [...(input.files ?? [])].map(f => ({ name: f.name, size: f.size, type: f.type }));
     },
 
-    /** The files a file input holds, for the read-back. */
     fileList(el: Element) {
       return [...((el as HTMLInputElement).files ?? [])].map(f => ({ name: f.name, size: f.size, type: f.type }));
     },
 
-    /** A select's selected options, by index and value, for the read-back after settle. */
     selectedOptions(el: Element) {
       return [...((el as HTMLSelectElement).selectedOptions ?? [])].map(o => ({
         index: o.index,
@@ -579,7 +463,6 @@ export function probeMain(): void {
       }));
     },
 
-    /** Counts mutations inside the target's enclosing block (evidence version 1). */
     watchBlock(el: Element) {
       blockObserver?.disconnect();
       blockCount = 0;
@@ -604,10 +487,6 @@ export function probeMain(): void {
       return blockCount;
     },
 
-    /**
-     * Where the element would navigate: the href of the link it is or sits inside (javascript: links do not
-     * navigate), the formaction of a submit button with a form owner, or, for Enter in a field, its form's action.
-     */
     navigationTarget(el: Element, mode: 'activate' | 'enter') {
       for (let n: Node | null = el; n; n = composedParent(n)) {
         if (n.nodeType !== 1) continue;
@@ -623,31 +502,23 @@ export function probeMain(): void {
       if (!form) return null;
       const submitter = isSubmitterEl(el);
       if (mode === 'activate' && !submitter) return null;
-      // Enter in a field submits through the default button, whose formaction, formmethod and formtarget apply.
       const via = (submitter ? el : mode === 'enter' ? enterButtonOf(el, form) : undefined) as
         HTMLButtonElement | undefined;
-      // formAction reflects the document URL when the attribute is absent, so read it only when it is set.
       const url = via?.hasAttribute('formaction') ? via.formAction : formProp(form, 'action');
       const method = (via?.getAttribute('formmethod') || formProp(form, 'method') || 'get').toUpperCase();
       const target = via?.getAttribute('formtarget') || formProp(form, 'target');
       return { kind: 'form' as const, url, method, newTab: !!target && target !== '_self' };
     },
 
-    /** The default button of the element's form owner (its first submit button in tree order), for its AX name. */
     defaultButtonOf(el: Element) {
       const owner = (el as any).form as HTMLFormElement | null | undefined;
       return owner ? (enterButtonOf(el, owner) ?? null) : null;
     },
 
-    /**
-     * The name the classifier falls back on when Chrome gives the element none because it is left out of the
-     * accessibility tree (aria-hidden): hiding a control from accessibility does not hide its name from the gate.
-     */
     approximateName(el: Element) {
       return nameOf(el);
     },
 
-    /** Facts the confirmation gate's classifier needs about the element and its form owner. */
     formFacts(el: Element) {
       const tag = el.tagName.toLowerCase();
       const type = ((el as HTMLInputElement).type ?? '').toLowerCase();
@@ -669,9 +540,6 @@ export function probeMain(): void {
         const blocking = elements.filter(isTextField);
         const submitters = submittersOf(owner);
         const first = enterButtonOf(el, owner) as HTMLButtonElement | HTMLInputElement | undefined;
-        // The submission's method and address are the submitter's: the element itself when it is a submit button,
-        // otherwise the default button, through which Enter submits. Its formmethod and formaction override the
-        // form's (a "Continue" button with formmethod="post" in a GET form posts).
         const via = (isSubmitterEl(el) ? el : first) as HTMLButtonElement | HTMLInputElement | undefined;
         const method = (via?.getAttribute('formmethod') || formAttr(owner, 'method') || 'get').toLowerCase();
         const action = via?.hasAttribute('formaction') ? via.formAction : formProp(owner, 'action');
@@ -679,7 +547,6 @@ export function probeMain(): void {
           formAttr(owner, 'role') === 'search' ||
           !!owner.closest('[role=search], search') ||
           elements.some(e => e.tagName === 'INPUT' && (e as HTMLInputElement).type === 'search') ||
-          // A single-field GET form is a search form, unless its one field is a textarea (a message, not a query).
           (method === 'get' && fieldEls.length === 1 && fieldEls[0].tagName !== 'TEXTAREA');
         form = {
           method,
@@ -691,17 +558,35 @@ export function probeMain(): void {
           defaultButton: first ? { name: nameOf(first), disabled: first.matches(':disabled') } : null,
         };
       }
-      // A money amount: a number with a currency sign before it or a currency code or word after it.
       const findMoney = (text: string): string => {
-        const signs = '$€£¥￥₹₩';
-        const codes = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'RMB', '元', '円'];
-        const number = '\\d[\\d.,]*';
-        const before = new RegExp(`[${signs}]\\s?${number}`);
-        const after = new RegExp(`${number}\\s?(?:${codes.join('|')})`, 'i');
+        const signs = '$€£¥￥₹₩₽₴';
+        const codes = [
+          'USD',
+          'EUR',
+          'GBP',
+          'JPY',
+          'CNY',
+          'RMB',
+          'CZK',
+          'PLN',
+          'HUF',
+          'UAH',
+          'RUB',
+          'CHF',
+          'Kč',
+          'zł',
+          'Ft',
+          'руб',
+          'грн',
+          '元',
+          '円',
+        ];
+        const number = '\\d[\\d.,\\u00a0\\u202f ]*\\d|\\d';
+        const before = new RegExp(`[${signs}]\\s?(?:${number})`);
+        const after = new RegExp(`(?:${number})\\s?(?:[${signs}]|(?:${codes.join('|')})(?![\\p{L}]))`, 'iu');
         return (before.exec(text) ?? after.exec(text))?.[0] ?? '';
       };
       let money = '';
-      // Only the element and its parent: a wider container picks up amounts that belong to something else.
       for (const box of [el, el.parentElement]) {
         if (!money && box) money = findMoney(((box as HTMLElement).innerText ?? '').trim());
       }
@@ -734,16 +619,11 @@ export function probeMain(): void {
       };
     },
 
-    /** The first rendered label of a checkbox or radio (a wrapping label, or one whose for names it). */
     labelFor(input: Element) {
       const labels = [...((input as HTMLInputElement).labels ?? [])];
       return labels.find(l => l.getClientRects().length > 0 && l.getBoundingClientRect().width > 0) ?? null;
     },
 
-    /**
-     * A point in the label, as fractions of its box, where a click activates the input: the hit rule must accept
-     * it, so it is never on a link, button or other control inside the label.
-     */
     labelPoint(input: Element) {
       const label = api.labelFor(input);
       if (!label) return null;
@@ -758,7 +638,6 @@ export function probeMain(): void {
       return null;
     },
 
-    /** Alert and live-region text, validation messages and open dialogs or modal layers (evidence version 2). */
     pageFacts() {
       const text = (el: Element) => shownText(el, 120);
       const visible = (el: Element) => (el as HTMLElement).getClientRects().length > 0;
@@ -779,7 +658,6 @@ export function probeMain(): void {
           el =>
             `${el.getAttribute('role') ?? el.tagName.toLowerCase()} "${el.getAttribute('aria-label') ?? shownText(el, 60)}"`,
         );
-      // Fields marked invalid by script: their error text, which `:invalid` does not see.
       for (const field of document.querySelectorAll('[aria-invalid=true]')) {
         for (const id of `${field.getAttribute('aria-errormessage') ?? ''} ${field.getAttribute('aria-describedby') ?? ''}`
           .split(/\s+/)
@@ -792,10 +670,6 @@ export function probeMain(): void {
       return { alerts, invalid, layers, notices: api.notices() };
     },
 
-    /**
-     * The page's messages by their structure and look, in any language: roles and live regions, a class or id that
-     * names a message, or short text in red. The outermost such element is kept, with its text.
-     */
     notices() {
       const ERROR_NAME =
         /(^|[-_\s])(errors?|err|danger|alert|warn(ing)?|invalid|fail(ed|ure)?|negative|critical|blocked|denied|chyba)([-_\s]|$)/i;
@@ -806,7 +680,6 @@ export function probeMain(): void {
         if (!m || (m[4] !== undefined && Number(m[4]) < 0.3)) return null;
         return [Number(m[1]), Number(m[2]), Number(m[3])];
       };
-      /** A red text colour, or a red or pink box (Bootstrap's alert-danger is 248,215,218). */
       const reddish = (c: number[] | null, box: boolean) =>
         !!c &&
         (box
@@ -835,13 +708,11 @@ export function probeMain(): void {
         message ||= error;
         if (message && shown(el)) found.push({ el, error });
       }
-      // A lone asterisk, a whole page section or a form is not a message.
       const fit = found
         .map(f => ({ ...f, text: shownText(f.el, 401) }))
         .filter(f => f.text.length >= 3 && f.text.length <= 400 && !f.el.querySelector('input, select, textarea'));
       const notices: Array<{ text: string; error: boolean }> = [];
       for (const { el, error, text: full } of fit) {
-        // The outermost message is kept; an error inside it makes it an error.
         if (fit.some(f => f.el !== el && f.el.contains(el))) continue;
         const text = full.length > 200 ? `${full.slice(0, 199)}…` : full;
         const inner = error || found.some(f => f.error && el.contains(f.el));
@@ -853,41 +724,32 @@ export function probeMain(): void {
       return notices;
     },
 
-    /**
-     * The record context check: is the target still inside the container, and what is the container's text: its digest,
-     * compared and never printed, and the text a message may quote (`shownText`).
-     */
     contextOf(container: Element, target: Element) {
       let inside = false;
       for (let n: Node | null = target; n; n = composedParent(n)) if (n === container) inside = true;
       return { inside, text: api.textDigest(container, 2000), shown: shownText(container, 80) };
     },
 
-    /** The focused element of this document, through open and closed shadow roots it can reach. */
     focused() {
       let a: Element | null = document.activeElement;
       while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
       return a;
     },
 
-    /** This document has focus and no element in it does (keys go to the body). */
     documentFocused() {
       const active = document.activeElement;
       return document.hasFocus() && (!active || active === document.body || active === document.documentElement);
     },
 
-    /** The focused element inside a shadow root, closed ones included (the controller resolves the root). */
     activeIn(root: Node) {
       return (root as ShadowRoot).activeElement ?? null;
     },
 
-    /** Whether the page's visible text contains `text` (whitespace collapsed). */
     hasText(text: string) {
       const norm = (t: string) => t.replace(/\s+/g, ' ').trim();
       return norm(document.body?.innerText ?? '').includes(norm(text));
     },
 
-    /** Selects the whole content of a focused field or editor, so the next insertion replaces it. */
     selectContents(el: Element) {
       const tag = el.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') {
@@ -907,7 +769,6 @@ export function probeMain(): void {
       return true;
     },
 
-    /** Date, time, colour and range inputs: the native prototype value setter, then input and change. */
     setNativeValue(el: Element, value: string) {
       const proto = Object.getPrototypeOf(el);
       const setter =
@@ -919,25 +780,14 @@ export function probeMain(): void {
       return (el as HTMLInputElement).value;
     },
 
-    /**
-     * The text digest: descendant text nodes in tree order, excluding shadow trees and frame content, whitespace
-     * collapsed, first `max` characters (80 by default).
-     */
     textDigest(el: Element, max = 80) {
       let out = '';
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      // Whitespace is collapsed as text is added, and reading stops once more than `max` characters are held: the
-      // same steps as the capture's digest (`digestOf` in layout.ts), so indentation cannot make the two differ.
       for (let n = walker.nextNode(); n && out.length <= max; n = walker.nextNode())
         out = (out + (n.nodeValue ?? '')).replace(/\s+/g, ' ').trimStart();
       return out.trim().slice(0, max);
     },
 
-    /**
-     * What a layout ref's name can come from besides its text: its `aria-label`, `aria-labelledby` and `title`
-     * attributes as written, and the text digests of a field's labels, sorted. One definition, shared with capture
-     * (`nameSources` in layout.ts); fields separated by U+001F.
-     */
     nameSources(el: Element) {
       const attrs = ['aria-label', 'aria-labelledby', 'title'].map(a => el.getAttribute(a) ?? '');
       const labelled = ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)
@@ -950,10 +800,7 @@ export function probeMain(): void {
       return mutationCount;
     },
 
-    /** The hit rule: whether a hit-test result counts as a hit on the target. */
     hitAccepts(target: Element, hit: Node) {
-      // A hit inside the target is accepted unless it is on a separate control inside it: that control would take
-      // the click, and nobody classified it.
       let nested: Element | null = null;
       for (let n: Node | null = hit; n; n = composedParent(n)) {
         if (n === target) {
@@ -965,7 +812,6 @@ export function probeMain(): void {
         }
         if (n.parentNode instanceof ShadowRoot) nested = null;
       }
-      // A label whose control is the target activates it, unless the hit is on interactive content in the label.
       for (let n: Node | null = hit; n; n = composedParent(n)) {
         if (n.nodeType !== 1) continue;
         const el = n as Element;
@@ -981,18 +827,9 @@ export function probeMain(): void {
       return { accepted: false, kind: 'other' as const };
     },
 
-    /**
-     * The dispatch-time guard. Listens on the window in the capture phase; when the trusted press arrives it re-applies
-     * the hit rule at the event's coordinates. A failed check cancels the press and every later event of the sequence,
-     * so no page handler runs and no default action happens.
-     * In text mode it checks that every key and insertion of the sequence goes to the target, since a page handler
-     * can move focus between two keys. Keys go to the element that has focus, so only the target itself is accepted:
-     * a control inside it (a button in an editor) is another element, which nothing classified.
-     */
     armGuard(target: Element, mode: 'pointer' | 'text', lifetimeMs = 4000, unfocused = false) {
       guard?.remove();
       const roots = rootsOf(target);
-      // The document guard's target is the body: no focused element at all also counts as the body.
       const accepts = (hit: Element | null) =>
         hit === target || (unfocused && (!hit || hit === document.documentElement));
       const report: GuardReport =
@@ -1018,12 +855,9 @@ export function probeMain(): void {
         const accepted = mode === 'pointer' ? !!hit && api.hitAccepts(target, hit).accepted : accepts(hit);
         if (accepted) {
           report.verdict = 'passed';
-          // Keys and insertions the target took, or, for the pointer, presses (each press is checked).
           if (mode === 'pointer' || e.type === 'keydown' || e.type === 'beforeinput') report.accepted!++;
           return;
         }
-        // A keyup elsewhere follows a key the target accepted, whose default action moved focus (Tab, a
-        // submission): withheld from the page, but not a failure. Any other event elsewhere cancels the sequence.
         if (mode === 'text' && e.type === 'keyup') {
           report.strayKeyups!++;
           return cancel(e);
@@ -1041,19 +875,10 @@ export function probeMain(): void {
       );
     },
 
-    /**
-     * The text guard for keys sent with nothing focused: they go to the body, and must keep going there; a page that
-     * moves focus to a control gets none of them.
-     */
     armDocumentGuard(lifetimeMs = 4000) {
       api.armGuard(document.body ?? document.documentElement, 'text', lifetimeMs, true);
     },
 
-    /**
-     * In every frame other than the target's, during a key sequence: a correctly routed key never arrives here, so
-     * any key or insertion is cancelled (a stray keyup is withheld, as in the text guard). Focus moved by the page into
-     * another frame, out-of-process ones included, then gets none of the text.
-     */
     armAwayGuard(lifetimeMs = 4000) {
       guard?.remove();
       const report: GuardReport = { verdict: 'none', hit: '', seen: [], strayKeyups: 0 };
@@ -1071,11 +896,6 @@ export function probeMain(): void {
       install(TEXT_EVENTS, handler, lifetimeMs, report);
     },
 
-    /**
-     * Withholds every trusted event of a kind from the page: for the release of a key or a mouse button that has to be
-     * sent, so the browser does not keep it down, but must not take effect. A release is what activates (a click, Space
-     * on a button), and no handler and no default action runs for a cancelled one.
-     */
     armBlockGuard(kind: 'pointer' | 'text', lifetimeMs = 4000) {
       guard?.remove();
       const report: GuardReport = { verdict: 'cancelled', hit: 'withheld', seen: [] };
@@ -1088,7 +908,6 @@ export function probeMain(): void {
       install(kind === 'pointer' ? POINTER_EVENTS : TEXT_EVENTS, handler, lifetimeMs, report);
     },
 
-    /** Between two keys of a sequence: renews the text guard and says where focus is now. */
     stepGuard(lifetimeMs = 4000) {
       const g = guard;
       const copy = (r: GuardReport) => ({ ...r, seen: [...r.seen] });
@@ -1099,14 +918,12 @@ export function probeMain(): void {
       return { ...copy(g.report), armed: true, focusOk, focus: hit ? api.describe(hit) : 'nothing' };
     },
 
-    /** Renews whatever guard is armed in this world; false when none is. */
     renewGuard(lifetimeMs = 4000) {
       if (!guard) return false;
       guard.renew(lifetimeMs);
       return true;
     },
 
-    /** In an ancestor frame of the target: a correctly routed press never arrives here, so any press is cancelled. */
     armAncestorGuard(lifetimeMs = 4000) {
       guard?.remove();
       const report: GuardReport = { verdict: 'none', hit: '', seen: [] };
@@ -1135,12 +952,10 @@ export function probeMain(): void {
       guard?.remove();
     },
 
-    /** The frame's viewport in CSS pixels, scrollbars included (the layout viewport leaves them out). */
     viewport() {
       return { width: window.innerWidth, height: window.innerHeight };
     },
 
-    /** Scroll offsets and sizes of an element, or of the document when el is null. */
     scrollInfo(el: Element | null) {
       const e = (el ?? document.scrollingElement ?? document.documentElement) as Element;
       return {
@@ -1153,7 +968,6 @@ export function probeMain(): void {
       };
     },
 
-    /** A short description of an element for messages: tag, id, classes, role and text (`shownText`). */
     describe(node: Node) {
       const el = (node.nodeType === 1 ? node : node.parentElement) as Element | null;
       if (!el) return node.nodeName.toLowerCase();

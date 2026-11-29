@@ -1,5 +1,3 @@
-// The IndexedDB schema, through `idb`. Versions migrate in place: each step of `upgrade` takes the database from one
-// version to the next.
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import type { Conversation, Entry, RunRecord, StoredBlob, StoredShortcut } from './types';
@@ -29,7 +27,6 @@ export function db(): Promise<IDBPDatabase<NanoDB>> {
       }
     },
     blocking() {
-      // A newer version is waiting: let it open.
       void opening?.then(d => d.close());
       opening = null;
     },
@@ -37,7 +34,6 @@ export function db(): Promise<IDBPDatabase<NanoDB>> {
   return opening;
 }
 
-/** For tests: forget the open connection. */
 export async function closeDb(): Promise<void> {
   const current = opening;
   opening = null;

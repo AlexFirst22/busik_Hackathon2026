@@ -79,7 +79,6 @@ describe('the restore plan', () => {
     );
     expect(plan.status).toBe('awaiting_user');
     expect(plan.reopen).toMatchObject({ kind: 'handover', toolCallId: 'f', answers: { partialResult: partial } });
-    // The fill_form call gets no INTERRUPTED result: the hand-over answers it. The call after it never started.
     expect(plan.results).toEqual([{ toolCallId: 'g', toolName: 'click', text: SKIPPED_RESTART, isError: true }]);
   });
 

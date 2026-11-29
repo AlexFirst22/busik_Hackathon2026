@@ -1,5 +1,3 @@
-// Scenarios for keys and text when focus moves: the guards keep them on the element that was judged. Each reproduces
-// a reported case and checks it is closed.
 import type { Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate } from '../checks/helpers';
@@ -11,7 +9,6 @@ import { refOf } from './set-c';
 
 const GUARDS = `${FIXTURE_ORIGIN}/d-guards.html`;
 
-/** Opens the fixture, turns on a page behaviour, then takes the snapshot the scenario acts from. */
 async function openGuards(ctx: ScenarioContext, behaviour?: string): Promise<{ tabId: number; snap: Result }> {
   const tabId = await ctx.open(GUARDS);
   if (behaviour) await evaluate(tabId, undefined, `window.${behaviour}(); 1`);

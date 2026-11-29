@@ -1,5 +1,3 @@
-// The context set: after a restart every request holds the system prompt and every user message word for word; the run
-// stops, sending nothing, when they do not fit; and a note is never counted as a user message.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -67,7 +65,6 @@ const userTexts = (call: ScriptedCall) =>
         : (m.content as Array<{ type: string; text?: string }>).filter(p => p.type === 'text').map(p => p.text!),
     );
 
-/** Every request holds the system prompt and each of the user's messages, word for word. */
 function expectProtected(call: ScriptedCall, messages: string[]) {
   const system = (call.prompt as PromptMessage[]).find(m => m.role === 'system');
   expect(system?.content).toBe(SYSTEM);
@@ -90,7 +87,6 @@ describe('after a restart (context set)', () => {
       },
     });
     await appendEntry(c.id, { type: 'intent', toolCallId: 'r', tool: 'read', args: {} });
-    // The worker stops here. At the next start the restore plan is applied as the RunManager applies it.
     const run: RunRecord = {
       conversationId: c.id,
       runId: 'before',
@@ -115,7 +111,6 @@ describe('after a restart (context set)', () => {
     await loop.run();
     const [call] = scripted.calls;
     expectProtected(call, [USER_1, USER_2]);
-    // The note travels as the extension's words, alone in its part, opened by its label.
     const parts = userTexts(call).flat();
     expect(parts).toContain(`${NOTE_LABEL} ${plan.note}]`);
     for (const part of parts.filter(p => p.includes(NOTE_LABEL))) {
@@ -123,11 +118,9 @@ describe('after a restart (context set)', () => {
       expect(part).not.toContain(USER_1);
       expect(part).not.toContain(USER_2);
     }
-    // Nobody reads it as the user: it is not shown as a user message, and it cannot become the title.
     const shown = toDisplay(await activeBranch(c.id)).filter(e => e.kind === 'user');
     expect(shown.map(e => e.kind === 'user' && e.text)).toEqual([USER_1, USER_2]);
     expect(titleFrom(USER_1)).not.toContain(NOTE_LABEL);
-    // Every call of the cut-off reply has its result before the note (no request has a call without its result).
     const roles = (call.prompt as PromptMessage[]).map(m => m.role);
     expect(roles.slice(1, 5)).toEqual(['user', 'assistant', 'tool', 'user']);
   });
@@ -149,7 +142,6 @@ describe('when the protected set does not fit (context set)', () => {
     await appendEntry(c.id, { type: 'message', message: { role: 'user', parts: [{ type: 'text', text: USER_1 }] } });
     const page = 'Page text that keeps growing. '.repeat(250);
     const layer: FakeLayer = new FakeLayer({ read: () => ok(layer.wrap(page)) });
-    // The provider reports the input it was sent, as a real one does; the loop's estimate builds on it.
     const script = withSummaries((call, i) => ({
       ...(i < 12 ? { toolCalls: [{ name: 'read', input: {}, id: `r${i}` }] } : done),
       usage: { input: Math.round(JSON.stringify(call.prompt).length / 4), output: 10 },

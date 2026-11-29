@@ -1,5 +1,3 @@
-// What the panel draws for a branch: the user's messages, the agent's replies with a row per tool call, and notices.
-// Notes for the model (app-owned messages) are not shown.
 import type { AttachmentRef, DisplayEntry, ToolRow } from '@src/ui/protocol';
 import type { Entry, EntryOf } from '@src/store/types';
 import type { PlanData } from './migrant';
@@ -11,20 +9,17 @@ export function userText(entry: EntryOf<'message'>): string {
     .join('\n');
 }
 
-/** The files attached to a user message, as the panel shows them. */
 export function attachmentRefs(entry: EntryOf<'message'>): AttachmentRef[] {
   return entry.message.parts.flatMap(p =>
     p.type === 'attachment' ? [{ id: p.id, name: p.name, mimeType: p.mimeType, size: p.size }] : [],
   );
 }
 
-/** A user message as the panel shows it: the words, the files and selections, and the page read at the run's start. */
 export function userDisplay(entry: EntryOf<'message'>): Extract<DisplayEntry, { kind: 'user' }> {
   const attachments = attachmentRefs(entry);
   const quotes = entry.message.parts.flatMap(p =>
     p.type === 'selection' ? [{ text: p.text, url: p.url, title: p.title }] : [],
   );
-  // Each run of the message (a Restart, a Retry) attaches its own outline.
   const outline = entry.message.parts.findLast(p => p.type === 'text' && p.attached?.kind === 'outline');
   return {
     kind: 'user',
@@ -62,7 +57,6 @@ export function assistantDisplay(entry: EntryOf<'message'>): Extract<DisplayEntr
   };
 }
 
-/** Builds the display entries of a branch. */
 export function toDisplay(branch: Entry[]): DisplayEntry[] {
   const out: DisplayEntry[] = [];
   const rows = new Map<string, ToolRow>();
@@ -99,7 +93,6 @@ export function toDisplay(branch: Entry[]): DisplayEntry[] {
         at: e.at,
       });
     } else if (e.type === 'ui' && e.kind === 'plan') {
-      // Each write of a plan replaces it where it first appeared.
       const plan = e.data as PlanData;
       const shown = planDisplay(plan, e.at);
       const at = out.findIndex(x => x.kind === 'plan' && x.id === plan.planId);
@@ -113,7 +106,6 @@ export function toDisplay(branch: Entry[]): DisplayEntry[] {
   return out;
 }
 
-/** A plan as the panel draws it. */
 export function planDisplay(plan: PlanData, at: string): Extract<DisplayEntry, { kind: 'plan' }> {
   return {
     kind: 'plan',

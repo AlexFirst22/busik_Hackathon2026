@@ -1,5 +1,3 @@
-// Set G with the loop: the permission scenarios, driven by the scripted model on the real layer, with the policy
-// function and the hand-over as the extension wires them.
 import type { HostPort } from '@src/agent/ports';
 import type { WriteQuestion } from '@src/browser-control';
 import type { ScriptedCall, ScriptedReply } from '@src/llm';
@@ -12,7 +10,6 @@ import type { OpenPrompt } from '../prompts';
 import { defineScenario, outcome } from './registry';
 import { lastToolText, refIn, runAgent } from './set-f';
 
-/** The extension's policy over a map of site rules. */
 function policy(mode: PermissionMode, rules: Map<string, 'allow' | 'ask'>) {
   return (q: WriteQuestion) => {
     const rule = rules.get(q.site);
@@ -24,7 +21,6 @@ function policy(mode: PermissionMode, rules: Map<string, 'allow' | 'ask'>) {
   };
 }
 
-/** A user who answers write cards with `answer` and remembers "always allow" in `rules`. */
 function cardUser(answer: 'approve' | 'approve-remember' | 'decline' | 'never', rules?: Map<string, 'allow' | 'ask'>) {
   const cards: Array<{ site: string; category: string }> = [];
   setResponder((p: OpenPrompt, reply) => {
@@ -51,7 +47,6 @@ defineScenario({
     const host: HostPort = {
       async handover(request) {
         handovers.push(request.details.reason);
-        // The user pays in the tab, then gives back.
         await evaluate(tab, undefined, 'window.hits.push("pay by the user")');
         return 'given-back';
       },
@@ -100,12 +95,10 @@ defineScenario({
     const host: HostPort = {
       async handover(request) {
         handovers.push(`${request.details.reason} ${request.details.target}`);
-        // The user answers the dialog in the tab, then gives back.
         await chrome.debugger.sendCommand({ tabId: tab }, 'Page.handleJavaScriptDialog', {
           accept: true,
           promptText: 'Ada',
         });
-        // What the page received, read while the session still holds the tab.
         hits = await evaluate<string[]>(tab, undefined, 'window.hits').catch((): string[] => []);
         return 'given-back';
       },
@@ -119,7 +112,6 @@ defineScenario({
           tab = Number(/tab (\d+)/.exec(JSON.stringify(call.prompt))?.[1]);
           return { toolCalls: [{ name: 'snapshot', input: {}, id: 's' }] };
         }
-        // The model clicks and never calls handle_dialog, as a real model did.
         if (i === 1)
           return {
             toolCalls: [{ name: 'click', input: { target: { ref: refIn(text, /button "Ask my name"/) } }, id: 'k' }],

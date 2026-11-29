@@ -1,9 +1,4 @@
-// Catching the file in a tab a site opens: the moment the tab is created, this extension's debugger attaches to it and
-// pauses each document response before the browser shows it. A file's bytes (a PDF in a report page's frame, an
-// attachment) are read there, as the server sent them once, and the response goes on unchanged. Measured with Chrome:
-// attaching at creation is on within a few milliseconds, before the tab's first request; the layer attaches later, and
-// only if the agent acts on the tab, after this has let go.
-import { fileName, isFileResponse } from '@src/browser-control';
+import { base64Bytes, fileName, isFileResponse, MAX_CAUGHT_FILE, responseBase64 } from '@src/browser-control';
 import type { CaughtFile } from '@src/browser-control';
 
 interface Paused {
@@ -14,19 +9,10 @@ interface Paused {
 }
 
 export interface Armed {
-  /** The tab's frames now, with their document types: a frame that is a PDF shows where the file came from. */
   frames(): Promise<Array<{ url: string; mimeType: string }>>;
-  /** Lets go of the tab: Fetch off, the debugger detached. */
   stop(): Promise<void>;
 }
 
-/** Files larger than this are let through without being kept. */
-const MAX_FILE = 50 * 1024 * 1024;
-
-/**
- * Watches a newly created tab for files, for at most `ms`. Null when Chrome does not let the debugger attach (another
- * debugger is on the tab, or its page cannot be debugged).
- */
 export async function armTab(
   tabId: number,
   caught: (file: Omit<CaughtFile, 'tabId'>) => void,
@@ -63,19 +49,20 @@ export async function armTab(
       if (
         status >= 200 &&
         status < 300 &&
-        Number(header('content-length') ?? 0) <= MAX_FILE &&
+        Number(header('content-length') ?? 0) <= MAX_CAUGHT_FILE &&
         isFileResponse(type, disposition)
       ) {
         const body = await send<{ body: string; base64Encoded: boolean }>('Fetch.getResponseBody', {
           requestId: e.requestId,
         });
-        const base64 = body.base64Encoded ? body.body : btoa(unescape(encodeURIComponent(body.body)));
+        const base64 = responseBase64(body);
+        if (base64Bytes(base64) > MAX_CAUGHT_FILE) return;
         caught({
           url: e.request.url,
           name: fileName(disposition, e.request.url, type),
           mimeType: (type ?? 'application/octet-stream').split(';')[0].trim(),
           base64,
-          bytes: Math.floor((base64.length * 3) / 4),
+          bytes: base64Bytes(base64),
           attachment: !!disposition && /attachment/i.test(disposition),
         });
       }

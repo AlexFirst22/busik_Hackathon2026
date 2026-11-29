@@ -48,7 +48,6 @@ describe('request_fields', () => {
     if (!r.ok) return;
     expect(r.form.fields[0]).toEqual({ key: 'full_name', label: 'Имя и фамилия', type: 'text', required: true });
     expect(r.form.fields[1].required).toBe(false);
-    // A select without options becomes a text field.
     expect(r.form.fields[2].type).toBe('text');
   });
 

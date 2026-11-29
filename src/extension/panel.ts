@@ -1,9 +1,5 @@
-// The side panel belongs to the tab. The manifest sets no default path, so a tab has no panel until the user opens it
-// there. `chrome.sidePanel.open` is accepted only inside the user's gesture, so it is called synchronously in the
-// handler, before any await.
 export const PANEL_PATH = 'sidepanel.html';
 
-/** Enables the panel on a tab with a path, and opens it. Must be called synchronously in a user gesture. */
 export function openPanel(tabId: number, path: string = PANEL_PATH): void {
   void chrome.sidePanel.setOptions({ tabId, path, enabled: true });
   chrome.sidePanel.open({ tabId }).catch(error => console.warn('[panel] open failed', error));

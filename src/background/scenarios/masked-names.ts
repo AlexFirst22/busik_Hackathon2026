@@ -1,6 +1,3 @@
-// Scenarios for masked values in element names: what the gate classifies, how names are compared, and when a changed
-// name is quoted. Each reproduces a reported case in Chrome and checks it is closed; geometry.test.ts and
-// url-policy.test.ts cover the two cases that need no browser.
 import type { Result, SnapshotData } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -22,7 +19,6 @@ function refOf(r: Result, pattern: RegExp): string {
   return ref;
 }
 
-/** The card field inside the "Pay by card" radio: the first textbox after the radio's line. */
 function cardFieldOf(r: Result): string {
   const lines = (r.page?.snapshot ?? '').split('\n');
   const from = lines.findIndex(l => /radio "Pay by card/.test(l));
@@ -64,13 +60,10 @@ defineScenario({
     'a name with a masked value is compared exactly, and a changed name is not quoted when it may hold a field’s value',
   async run(ctx) {
     const tabId = await ctx.open(PAGE);
-    // Shown while its field was empty, clicked after the field was filled.
     const empty = await snapshot(ctx);
-    // Filled through the layer, as an agent fills it: the value is then known to the result filter.
     const typed = await ctx.call('set', { target: { ref: cardFieldOf(empty) }, value: CARD });
     await sleep(200);
     const filled = await ctx.call('click', { target: { ref: refOf(empty, /radio "Pay by card/) } });
-    // A control whose whole name is a masked value is renamed "Remove account …" on the same node.
     await run(tabId, `document.getElementById('card-only').value = '${CARD}'`);
     await sleep(200);
     const masked = await snapshot(ctx);
@@ -132,7 +125,6 @@ defineScenario({
   },
 });
 
-// More cases of masked values in names: the name the gate classifies, names compared as strings, and aria-labelledby.
 defineScenario({
   id: 'L9-digit-secret-label',
   set: 'C',
@@ -168,7 +160,6 @@ defineScenario({
   async run(ctx) {
     return withUser(decline, async seen => {
       const tabId = await ctx.open(PAGE);
-      // fingerprint('token--xu22b6') === fingerprint('Remove account -9qlbqu') (FNV-1a, 32 bits).
       await run(tabId, `document.getElementById('card-only').value = 'token--xu22b6'`);
       await sleep(200);
       const snap = await snapshot(ctx);
@@ -208,7 +199,6 @@ defineScenario({
   },
 });
 
-// Three more places a masked value was printed. One filter on every result and prompt covers them.
 defineScenario({
   id: 'L9-result-filter',
   set: 'C',

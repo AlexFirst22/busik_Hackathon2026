@@ -1,5 +1,3 @@
-// Languages. The interface switches language at runtime, in the panel and the settings page, from the in-app picker;
-// the answer language reaches the system prompt; the strings Chrome shows itself come from the extension's locales.
 import type { DEFAULT_SETTINGS } from '@src/store/settings';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -29,7 +27,6 @@ defineCheck({
     await sleep(600);
     try {
       const english = (await options('read')).body ?? '';
-      // The picker on the settings page; the open panel follows without a reload.
       await options('select', { label: 'UI language', value: 'zh_CN' });
       await sleep(600);
       const settingsCN = (await options('read')).body ?? '';

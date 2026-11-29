@@ -1,25 +1,18 @@
-// Migra Perun's own tools. `plan_steps` splits the user's goal into stages the panel shows, with their state;
-// `request_fields` asks the user for the data of one stage in a form under that stage, offering what the local profile
-// holds and asking before anything is kept. Both are checked here; the worker runs them (src/extension/run-manager.ts).
 import { FIELD_KEY, isCardField, isSecretField } from '@src/store/profile';
 import type { FieldType, FormField, PlanStep, StepStatus } from '@src/store/types';
 import type { AgentTool } from './tools';
 
 export type { FieldType, FormField, PlanStep, StepStatus };
 
-/** A plan as it is stored (a `ui` entry of kind `plan`) and drawn. */
 export interface PlanData {
-  /** One plan per run: later calls of the run replace it in place. */
   planId: string;
   goal: string;
   steps: PlanStep[];
-  /** Set when the run finished: every step is done and the task succeeded. */
   finished?: 'success';
   summary?: string;
 }
 
 export interface FormRequest {
-  /** The 1-based number of the plan step the form belongs to. */
   step: number;
   title: string;
   fields: FormField[];
@@ -28,7 +21,6 @@ export interface FormRequest {
 const STATUSES: StepStatus[] = ['pending', 'active', 'done', 'failed'];
 const TYPES: FieldType[] = ['text', 'email', 'tel', 'date', 'number', 'textarea', 'select', 'password', 'code'];
 
-/** Field types whose values stay hidden from the model. */
 export const SECRET_TYPES: readonly FieldType[] = ['password', 'code'];
 export const MAX_STEPS = 12;
 export const MAX_FIELDS = 15;
@@ -134,6 +126,7 @@ export const ADD_EVENT_TOOL: AgentTool = {
       date: { type: 'string', description: 'YYYY-MM-DD' },
       time: { type: 'string', description: 'HH:MM' },
       place: { type: 'string' },
+      note: { type: 'string', description: 'What the user must bring or do' },
     },
     required: ['title', 'date'],
     additionalProperties: false,
@@ -144,7 +137,6 @@ export const MIGRANT_TOOLS = [PLAN_TOOL, FIELDS_TOOL, EMAIL_CODE_TOOL, ADD_EVENT
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
-/** A text of several paragraphs: spaces within a line made single, at most one empty line between paragraphs. */
 const paragraphs = (v: unknown, max: number) =>
   typeof v === 'string'
     ? v
@@ -156,7 +148,6 @@ const paragraphs = (v: unknown, max: number) =>
         .slice(0, max)
     : '';
 
-/** Checks a `plan_steps` call; at most one step is active (the first one named so). */
 export function checkPlan(
   args: Record<string, unknown>,
 ): { ok: true; goal: string; steps: PlanStep[] } | { ok: false; reason: string } {
@@ -181,7 +172,6 @@ export function checkPlan(
   return { ok: true, goal, steps };
 }
 
-/** Checks a `request_fields` call; a field that asks for a secret is refused, with the reason for the model. */
 export function checkForm(
   args: Record<string, unknown>,
 ): { ok: true; form: FormRequest } | { ok: false; reason: string } {
@@ -209,7 +199,6 @@ export function checkForm(
     }
     seen.add(key);
     const asked = TYPES.includes(raw.type as FieldType) ? (raw.type as FieldType) : 'text';
-    // A password or code field is always a secret, whatever type the model gave it.
     const type: FieldType = SECRET_TYPES.includes(asked) ? asked : isSecretField(key, label) ? 'password' : asked;
     const options = Array.isArray(raw.options)
       ? raw.options
@@ -218,8 +207,6 @@ export function checkForm(
           .slice(0, 30)
       : [];
     const hint = text(raw.hint, 160);
-    // A known value is offered for the user to check; never for a password or a code.
-    // A textarea's draft is a whole text (a project's description), paragraphs kept; other values are short.
     const known = SECRET_TYPES.includes(type)
       ? ''
       : type === 'textarea'
@@ -238,14 +225,12 @@ export function checkForm(
   return { ok: true, form: { step, title, fields } };
 }
 
-/** A plan's line for the model after a `plan_steps` call. */
 export function planLine(steps: PlanStep[]): string {
   const active = steps.findIndex(s => s.status === 'active');
   const done = steps.filter(s => s.status === 'done').length;
   return `plan_steps · ${steps.length} steps shown to the user, ${done} done${active >= 0 ? `, step ${active + 1} active` : ''}.`;
 }
 
-/** Every step done, for a run that finished well. */
 export function finishPlan(plan: PlanData, summary?: string): PlanData {
   return {
     ...plan,

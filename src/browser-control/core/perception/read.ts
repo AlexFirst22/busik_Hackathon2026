@@ -1,5 +1,3 @@
-// Content for `read`: the page or one element as Markdown or plain text, from the same capture as the outline, so
-// frames and closed shadow roots are included and masked values stay masked.
 import type { ONode } from './outline';
 import { MASK } from './masking';
 
@@ -97,7 +95,6 @@ export function renderContent(roots: ONode[], format: 'markdown' | 'text'): stri
     .trim();
 }
 
-/** Slices content for maxChars and offset, and says what is left. */
 export function sliceContent(content: string, offset: number, maxChars: number): { text: string; remaining: number } {
   const text = content.slice(offset, offset + maxChars);
   return { text, remaining: Math.max(0, content.length - offset - text.length) };

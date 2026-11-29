@@ -1,5 +1,3 @@
-// Settings → Data: how much is stored, where to delete one conversation, the saved personal data, and Delete
-// everything, which the worker carries out so that running tasks stop first.
 import { useEffect, useState } from 'react';
 import { Button, Notice } from '@src/ui/components';
 import { SettingsCard } from './SettingsCard';

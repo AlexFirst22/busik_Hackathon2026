@@ -1,6 +1,3 @@
-// Answers as sanitised Markdown. The renderer builds React elements and never sets markup: raw HTML is dropped, only
-// http, https and mailto links survive and each shows its host, no bare address becomes a link, a remote image loads
-// only when clicked, and a link opens in an ordinary tab outside the agent's group.
 import { Children, isValidElement, useState } from 'react';
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -11,7 +8,6 @@ import { t } from '@src/ui/i18n';
 
 const SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 
-/** The address a link or image may use, or '' when its scheme is not allowed. */
 export function safeUrl(url: string): string {
   try {
     const parsed = new URL(url);
@@ -21,7 +17,6 @@ export function safeUrl(url: string): string {
   }
 }
 
-/** The host a link shows (a non-ASCII host in its punycode form, as URL gives it). */
 export function linkHost(href: string): string {
   try {
     const parsed = new URL(href);
@@ -41,7 +36,6 @@ function textOf(children: ReactNode): string {
     .join('');
 }
 
-/** Whether a link's text is its own address: a bare address, which stays text. */
 export function isBareAddress(text: string, href: string): boolean {
   const norm = (s: string) =>
     s
@@ -52,10 +46,6 @@ export function isBareAddress(text: string, href: string): boolean {
   return norm(text).toLowerCase() === norm(href).toLowerCase();
 }
 
-/**
- * Whether the link's text already names its real host: the text is that host, or an address on it. Text that merely
- * contains the host ("paypal.com" for pal.com) does not count, so the host is shown.
- */
 export function textNamesHost(text: string, host: string): boolean {
   const value = text.trim().toLowerCase();
   if (!value || !host) return false;
@@ -103,7 +93,6 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** Rows of a rendered table, from its cells' text, for Copy and Save as CSV. */
 function tableRows(node: HTMLTableElement | null): string[][] {
   if (!node) return [];
   return [...node.rows].map(row => [...row.cells].map(cell => cell.innerText.trim()));
@@ -192,7 +181,6 @@ const components: Components = {
 
 const schema = {
   ...defaultSchema,
-  // Ids and names would let answers clobber the panel's own; the default prefixes them, and nothing needs them.
   clobberPrefix: 'md-',
   protocols: { href: ['http', 'https', 'mailto'], src: ['http', 'https'] },
 };

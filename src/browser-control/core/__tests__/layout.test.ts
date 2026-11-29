@@ -24,7 +24,6 @@ describe('tier 2: layout snapshot', () => {
     expect(doc.digest(card.index)).toBe('Open settings ›');
     const scroller = [...doc.byIndex].find(n => n?.attrs.id === 'scroller')!;
     expect(scroller.scrollable).toBe(true);
-    // The digest concatenates text nodes as they are; the display text joins them with spaces.
     expect(doc.digest(scroller.index)).toBe('Line 1Line 2Line 3Line 4Line 5Line 6');
     expect(doc.text(scroller.index)).toBe('Line 1 Line 2 Line 3 Line 4 Line 5 Line 6');
   });
@@ -37,7 +36,6 @@ describe('tier 2: layout snapshot', () => {
     expect(lines).toContain('[e2] clickable (div#icon-only.icon)');
     expect(lines).toContain('[e3] clickable "Filter: open"');
     expect(lines).toContain('[e7] scrollable "Line 1 Line 2 Line 3 Line 4 Line 5 Line 6"');
-    // The "›" span inside the card is pointer-styled but inside an actionable ancestor: no ref of its own.
     expect(lines.filter(l => l.includes('›'))).toHaveLength(1);
   });
 
@@ -62,7 +60,6 @@ describe('tier 2: layout snapshot', () => {
   it('records the other sources of a layout ref’s name: attributes and a field’s labels', () => {
     const registry = new RefRegistry('e');
     observe(load('d-clickables'), registry);
-    // aria-label, aria-labelledby, title, then the labels' text digests.
     expect(registry.get('e1')!.print.names).toBe('\u001f\u001f');
     expect(registry.get('e6')!.print.names).toBe('\u001f\u001f\u001fNewsletter');
     expect(changedSources('\u001f\u001f', 'Pay now\u001f\u001f')).toBe('aria-label «Pay now»');

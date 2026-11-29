@@ -1,24 +1,15 @@
-// Files a page receives: a response that is a document to keep (a PDF, an attachment) rather than a page. The guard
-// catches such a response's bytes as the browser receives them, so a file the server gives once (a report made by a
-// POST, a one-time link) is kept without asking the server again.
-
-/** A file a tab received, with its bytes. */
 export interface CaughtFile {
   tabId: number;
   url: string;
   name: string;
   mimeType: string;
-  /** The bytes, base64. */
   base64: string;
   bytes: number;
-  /** The server sent it as an attachment: the browser downloads it itself. */
   attachment: boolean;
 }
 
-/** Content types that are files, not pages. */
 const FILE_TYPE = /^(application\/(?!xhtml|json|javascript|x-www-form|xml)|image\/|text\/csv)/i;
 
-/** Whether response headers describe a file: an attachment, or a type that is not a page. */
 export function isFileResponse(
   contentType: string | null | undefined,
   disposition: string | null | undefined,
@@ -39,10 +30,6 @@ const EXTENSIONS: Record<string, string> = {
   'image/png': '.png',
 };
 
-/**
- * A file's name: the server's (`filename*=UTF-8''…` or `filename="…"`), else the address's last part, with the type's
- * extension when it has none. Never a path, never characters a file system refuses.
- */
 export function fileName(disposition: string | null | undefined, url: string, contentType: string | null | undefined) {
   let name = '';
   const star = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(disposition ?? '');
@@ -59,7 +46,6 @@ export function fileName(disposition: string | null | undefined, url: string, co
       name = '';
     }
   }
-  // Control characters out, then what a file system refuses.
   name = [...name]
     .filter(c => c.charCodeAt(0) >= 32)
     .join('')
@@ -73,4 +59,19 @@ export function fileName(disposition: string | null | undefined, url: string, co
     name = `${name.replace(/\.(htm|html|php|aspx?|jsp|do)$/i, '')}${ext}`;
   }
   return name;
+}
+
+export const MAX_CAUGHT_FILE = 50 * 1024 * 1024;
+
+export function responseBase64(body: { body: string; base64Encoded: boolean }): string {
+  if (body.base64Encoded) return body.body;
+  const bytes = new TextEncoder().encode(body.body);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+export function base64Bytes(base64: string): number {
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.floor((base64.length * 3) / 4) - padding;
 }

@@ -1,5 +1,3 @@
-// `ask_user` (capability "human"): hand a step to the person (a login, a CAPTCHA, a one-time code)
-// over the same UserPrompt channel and pending-modal state as the confirmation gate.
 import { LayerError } from '../../protocol/errors';
 import type { AskUserArgs } from '../../protocol/schemas';
 import type { ToolContext, ToolOutcome } from '../controller';
@@ -26,7 +24,6 @@ export async function askUser(ctx: ToolContext, args: AskUserArgs): Promise<Tool
     message: args.message,
     origin,
   };
-  // While the person works in the page, the layer sends no input to the tab.
   const modal = { kind: 'user-request' as const, detail: `${args.kind}: ${args.message}` };
   tab.pending.push(modal);
   const controller = new AbortController();
@@ -53,7 +50,6 @@ export async function askUser(ctx: ToolContext, args: AskUserArgs): Promise<Tool
     ]);
   } finally {
     clearTimeout(timer);
-    // Withdrawn whatever ended the wait, so a late answer has no effect.
     controller.abort();
     ctx.signal?.removeEventListener('abort', onAbort);
     tab.pending = tab.pending.filter(m => m !== modal);
@@ -74,7 +70,6 @@ export async function askUser(ctx: ToolContext, args: AskUserArgs): Promise<Tool
     );
   if (answer === 'cancelled') throw new LayerError('CANCELLED', 'The call was cancelled; the request was withdrawn.');
   if (answer.outcome === 'cancel') throw new LayerError('USER_DECLINED', 'The user cancelled the step.');
-  // The person changed the page outside the layer: return a full observation.
   tab.actionSeq++;
   const observed = await snapshot(ctx, {});
   return {

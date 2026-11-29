@@ -153,7 +153,6 @@ describe('done and verification debt', () => {
     const layer = new FakeLayer({ click: () => noEffect });
     const script = [{ toolCalls: [call('click', { target: { ref: 'a1' } }, 'c')] }, doneCall('success', 'd', 'Sent.')];
     const c = run(script, layer);
-    // The tab closes itself after the click.
     setTimeout(() => (layer.tabsData = { tabs: [], activeTabId: null }), 0);
     const { end } = await c;
     expect(end.outcome).toBe('success');
@@ -259,7 +258,6 @@ describe('the hand-over', () => {
     expect(texts.c).toMatch(
       /hand-over: the user did the step \(pay\) and gave the tab back\.\nsnapshot · after the user paid/,
     );
-    // The hand-over stops the batch; the call is never sent again.
     expect(texts.x).toMatch(/^skipped/);
     expect(layer.calls.filter(c => c.tool === 'click')).toHaveLength(1);
     expect(end.outcome).toBe('success');

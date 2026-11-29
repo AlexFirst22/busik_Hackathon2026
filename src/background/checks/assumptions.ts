@@ -1,4 +1,3 @@
-// One check per assumption the layer is built on. Each returns { holds, detail }.
 import { listFrames, PAGE_SESSION_ALIAS, sendRaw } from '@src/browser-control';
 import type { FrameInfo } from '@src/browser-control';
 import { FIXTURE_CROSS_ORIGIN, FIXTURE_ORIGIN, FIXTURE_PORT } from '../fixtures-config';
@@ -53,16 +52,11 @@ async function center(send: Send, sessionId: string, backendNodeId: number): Pro
   return { x: (q[0] + q[2] + q[4] + q[6]) / 4, y: (q[1] + q[3] + q[5] + q[7]) / 4 };
 }
 
-/** The layout viewport's scroll offset of the session's root frame. */
 async function scrollOffset(send: Send, sessionId: string): Promise<{ x: number; y: number }> {
   const m = await send<{ cssLayoutViewport: { pageX: number; pageY: number } }>(sessionId, 'Page.getLayoutMetrics');
   return { x: m.cssLayoutViewport.pageX, y: m.cssLayoutViewport.pageY };
 }
 
-/**
- * Hit test at a viewport point. DOM.getNodeForLocation takes document coordinates while getContentQuads and
- * Input.dispatchMouseEvent use viewport coordinates, so the scroll offset is added.
- */
 async function nodeAtViewportPoint(send: Send, sessionId: string, x: number, y: number) {
   const offset = await scrollOffset(send, sessionId);
   return nodeAt(send, sessionId, x + offset.x, y + offset.y);
@@ -77,7 +71,6 @@ async function nodeAt(send: Send, sessionId: string, x: number, y: number) {
   });
 }
 
-/** True when `hit` is `target` or inside it (same session). */
 async function isInside(send: Send, sessionId: string, target: number, hit: number): Promise<boolean> {
   if (target === hit) return true;
   const t = await send<{ object: { objectId: string } }>(sessionId, 'DOM.resolveNode', { backendNodeId: target });
@@ -91,7 +84,6 @@ async function isInside(send: Send, sessionId: string, target: number, hit: numb
   return result.value;
 }
 
-/** Converts a point in `child`'s viewport to its parent frame's session coordinates. */
 async function toParent(send: Send, frames: FrameInfo[], child: FrameInfo, p: { x: number; y: number }) {
   const parent = frames.find(f => f.frameId === child.parentFrameId)!;
   const { backendNodeId } = await send<{ backendNodeId: number }>(parent.sessionId, 'DOM.getFrameOwner', {
@@ -128,7 +120,6 @@ const ASSUMPTIONS = `${FIXTURE_ORIGIN}/assumptions.html`;
 const NESTED = `${FIXTURE_ORIGIN}/frames-nested.html`;
 
 const tests: Record<string, () => Promise<Row>> = {
-  // 1. A backendNodeId stays valid for the node's lifetime, across captures and same-document navigation.
   async backendNodeIdStable() {
     return withTab(ASSUMPTIONS, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -145,14 +136,12 @@ const tests: Record<string, () => Promise<Row>> = {
       const resolved = await send<{ object: { description?: string } }>(undefined, 'DOM.resolveNode', {
         backendNodeId: first,
       });
-      // Detach and re-insert the same node object: still the same node.
       await evaluate(
         tab.tabId,
         undefined,
         `(() => { const b = document.getElementById('counted'); const p = b.parentNode; b.remove(); p.append(b); })()`,
       );
       const fourth = await axFind(send, main, 'button', 'Counted button');
-      // A new document: the old ID must not resolve to the new document's button.
       const load = waitForLoad(tab.tabId);
       await evaluate(tab.tabId, undefined, `location.reload()`);
       await load;
@@ -182,7 +171,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // 2. getContentQuads and getNodeForLocation share coordinates within a session, same-process iframes included.
   async quadsAndHitTestShareSpace() {
     return withTab(ASSUMPTIONS, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -191,7 +179,6 @@ const tests: Record<string, () => Promise<Row>> = {
       const results: Record<string, unknown> = { innerFrameSession: inner.sessionId };
       let holds = inner.sessionId === main.sessionId;
       let fallbackHolds = holds;
-      // Unscrolled, then scrolled so that only the bottom button is in view: both calls use viewport coordinates.
       const cases = [
         { scroll: 0, frame: main, name: 'Counted button' },
         { scroll: 0, frame: inner, name: 'Inner button' },
@@ -207,7 +194,6 @@ const tests: Record<string, () => Promise<Row>> = {
           undefined,
           `({ scrollX, scrollY, innerHeight, innerWidth })`,
         );
-        // The fallback: add the layout viewport's scroll offset (Page.getLayoutMetrics) before hit-testing.
         let withScrollOffset: { hit?: number; inside: boolean; error?: string };
         try {
           const d = await nodeAtViewportPoint(send, main.sessionId, p.x, p.y);
@@ -243,9 +229,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // 3. A point in an out-of-process frame converts to the parent's coordinates through the owner's content quad,
-  //    and the parent's hit test there returns the owner iframe element. 4. Mouse input on the root session at
-  //    the converted top-level point reaches the out-of-process frame.
   async oopifConversionAndRouting() {
     return withTab(NESTED, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -278,8 +261,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // 3 and 4 again, with the parent page scrolled: the owner's quad is in viewport coordinates, the parent's
-  // hit test needs the scroll offset added, and the click goes to the viewport point.
   async oopifScrolledConversion() {
     return withTab(ASSUMPTIONS, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -314,7 +295,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // 5. getPartialAXTree for a backend node returns the same role and name as the full tree for an unchanged node.
   async partialMatchesFull() {
     const urls = [ASSUMPTIONS, NESTED, `${FIXTURE_ORIGIN}/shadow-closed.html`];
     const mismatches: unknown[] = [];
@@ -352,8 +332,6 @@ const tests: Record<string, () => Promise<Row>> = {
     };
   },
 
-  // 6. A capture-phase window listener in an isolated world sees trusted pointer and beforeinput events and can
-  //    cancel them before page handlers on elements run.
   async isolatedGuardCancels() {
     return withTab(ASSUMPTIONS, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -409,7 +387,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // 7. Fetch interception of document requests coexists with Puppeteer, and every redirect hop is paused again.
   async fetchInterceptsRedirectHops() {
     const outcomes: Record<string, unknown> = {};
     let holds = true;
@@ -439,7 +416,6 @@ const tests: Record<string, () => Promise<Row>> = {
             `location.href = '/redirect?to=${encodeURIComponent(`${FIXTURE_CROSS_ORIGIN}/network-landed.html`)}'; 1`,
           );
           await sleep(1500);
-          // Puppeteer must still be tracking the page: its main frame URL and our frame list.
           const puppeteerUrl = connectionFor(tab.tabId).page.url();
           const tabNow = await chrome.tabs.get(tab.tabId);
           const allowed = await (async () => {
@@ -462,8 +438,6 @@ const tests: Record<string, () => Promise<Row>> = {
       const counters = await readRequests();
       const reachedDenied = countOf(counters, 'GET', '/network-landed.html', `127.0.0.1:${FIXTURE_PORT}`);
       const hops = outcome.paused.map(p => p.url);
-      // Nothing may reach the denied host, and every hop must be paused. With 'Aborted' the page must also stay
-      // and Puppeteer keep working; 'BlockedByClient' is recorded for comparison (Chrome commits an error page).
       const blocked =
         reachedDenied === 0 &&
         hops.some(u => u.includes('/redirect')) &&
@@ -479,7 +453,6 @@ const tests: Record<string, () => Promise<Row>> = {
     return { holds, detail: outcomes };
   },
 
-  // 8. Input.insertText and key events on the root session reach the focused element inside an out-of-process frame.
   async keyboardIntoOopif() {
     return withTab(NESTED, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -515,7 +488,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // 9. DOM.resolveNode with an isolated world's executionContextId works for nodes in closed shadow roots.
   async isolatedHandleInClosedShadow() {
     return withTab(`${FIXTURE_ORIGIN}/shadow-closed.html`, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -540,7 +512,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // 11. Attaching chrome.debugger does not set navigator.webdriver.
   async webdriverUnset() {
     return withTab(ASSUMPTIONS, async tab => {
       await attach(tab.tabId);
@@ -549,7 +520,6 @@ const tests: Record<string, () => Promise<Row>> = {
     });
   },
 
-  // The internal Puppeteer accessors FrameTopology reads, compared with Page.getFrameTree.
   async puppeteerAccessors() {
     return withTab(NESTED, async tab => {
       const { send, frames } = await attach(tab.tabId);
@@ -571,7 +541,6 @@ const tests: Record<string, () => Promise<Row>> = {
           treeLoaderId: frameTree.frame.loaderId,
         });
       }
-      // After a navigation Puppeteer has seen the lifecycle event, so its loader ID should be set.
       const load = waitForLoad(tab.tabId);
       await evaluate(tab.tabId, undefined, `location.reload()`);
       await load;

@@ -9,7 +9,6 @@ describe('official sites', () => {
     expect(data.countries).toHaveLength(28);
     for (const c of data.countries) {
       expect(COUNTRY_CODES).toContain(c.iso_code);
-      // A portal may be left out (Slovakia's slovensko.sk needs an eID); the domains are always there.
       expect(domainsOf(c.domain_regex).length).toBeGreaterThan(0);
       expect(() => new RegExp(c.domain_regex)).not.toThrow();
     }

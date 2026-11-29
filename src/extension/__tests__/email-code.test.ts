@@ -1,5 +1,3 @@
-// email_code: a code sent by SMS is never looked for in the mailbox; a code by e-mail is searched for only after the
-// mail had time to arrive, only in mail since the request, from the site or naming it, and only next to its word.
 import { describe, expect, it } from 'vitest';
 import type { Result } from '@src/browser-control';
 import {
@@ -67,7 +65,6 @@ describe('where the code went', () => {
   });
 });
 
-/** A Gmail tab whose pages are given in order: each round reads the next one. */
 function fakeGmail(pages: Array<{ list: string; message?: string; url?: string }>) {
   let round = -1;
   let opened = false;

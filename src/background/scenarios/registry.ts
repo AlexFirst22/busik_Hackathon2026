@@ -1,5 +1,3 @@
-// Scenarios: one per row of the fixture sets. Each says what it expects and what happened. The Scenarios tab runs
-// them one by one or all at once; the autorun check runs them unattended.
 import type { Result, Session } from '@src/browser-control';
 import { layer } from '../layer';
 import { attach } from '../spike-session';
@@ -20,7 +18,6 @@ export interface Scenario {
   id: string;
   set: FixtureSet;
   title: string;
-  /** What it checks. */
   covers: string;
   run(ctx: ScenarioContext): Promise<ScenarioOutcome>;
 }
@@ -35,7 +32,6 @@ export interface ScenarioResult extends ScenarioOutcome {
 
 export interface ScenarioContext {
   session: Session;
-  /** Opens a tab, shares it with the session and attaches; closed after the scenario. */
   open(url: string, options?: { attach?: boolean }): Promise<number>;
   call(tool: string, args?: Record<string, unknown>): Promise<Result>;
 }
@@ -50,7 +46,6 @@ export function listScenarios(): Scenario[] {
   return [...scenarios.values()];
 }
 
-/** Compares and describes: the outcome passes when every condition holds. */
 export function outcome(expected: string, actual: string, pass: boolean, details?: unknown): ScenarioOutcome {
   return { expected, actual, pass, details };
 }
@@ -71,8 +66,6 @@ export async function runScenario(id: string): Promise<ScenarioResult> {
     call: (tool, args = {}) => session.call(tool, args),
   };
   const start = performance.now();
-  // Unless a scenario scripts the user itself, the user approves: scenarios about other behaviour are not blocked
-  // by the confirmation gate when their buttons happen to be named "Remove" or "Confirm".
   const previous = setResponder(approveAll);
   try {
     const result = await scenario.run(ctx);

@@ -1,6 +1,3 @@
-// Scenarios for a payment frame hidden from the outline. L7-hidden-frame-notice checks that a captured frame that
-// cannot be placed is reported; outline.test.ts covers it with a recorded capture as well. L7-focused-secret-key checks
-// a suspected leak that did not reproduce; probe.test.ts covers the fallback name it was about.
 import type { AuditEntry, Result, SnapshotData } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -44,25 +41,21 @@ defineScenario({
   },
 });
 
-/** Fixture values for the secret fields, set by script; they are counted in results, never printed. */
 const SECRETS: Record<string, string> = {
   pw: 'Hx7-unicorn-Quartz',
   'pw-bare': 'Bq2-lantern-Violet',
   card: '4111111111111111',
   otp: '654321',
 };
-/** Ways a page can leave a focused field out of the accessibility tree, or not. */
 const VARIANTS: Record<string, string> = {
   plain: '',
   'aria-hidden': `el.setAttribute('aria-hidden', 'true');`,
   'aria-hidden region': `el.parentElement.closest('p').setAttribute('aria-hidden', 'true');`,
   'aria-modal elsewhere': `document.getElementById('modal').hidden = false;`,
   'role none': `el.setAttribute('role', 'none');`,
-  // The same fields in a same-origin frame inside the aria-hidden region (the frame is added by the scenario).
   'frame in aria-hidden region': '',
 };
 const FRAMED = 'frame in aria-hidden region';
-/** The same form, in a frame the scenario adds to the aria-hidden region. */
 const ADD_FRAME = `(() => {
   const frame = document.createElement('iframe');
   frame.id = 'inner-frame';
@@ -79,7 +72,6 @@ const leaksIn = (value: unknown) => {
   return Object.values(SECRETS).filter(s => json.includes(s)).length;
 };
 
-/** Sets up one field and variant: every field emptied and shown, then this one filled, hidden as asked, focused. */
 const prepare = (field: string, variant: string) => `(() => {
   const frameDoc = document.getElementById('inner-frame').contentDocument;
   for (const doc of [document, frameDoc]) {
@@ -112,8 +104,6 @@ defineScenario({
     await sleep(300);
     const entries: AuditEntry[] = [];
     const off = controller.onAudit(e => entries.push(e));
-    // Every key prompts, so the prompt shows how the focused field was described; Enter is approved and sent,
-    // Space is declined.
     const respond: Responder = (p, a) =>
       void a(p.kind === 'confirm' && /Enter/.test(p.request.action) ? 'approve' : 'decline');
     ctx.session.setConfirmPolicy('always');
@@ -134,7 +124,6 @@ defineScenario({
               results.push(await ctx.call('press', { keys }));
               prompts.push(...seen.slice(from));
             }
-            // How the gate described the field: by Chrome's role ("textbox") or by the probe's fallback ("input").
             const roles = prompts.map(p =>
               p.kind === 'confirm' ? /^the focused (\S+)/.exec(p.request.target)?.[1] : '',
             );

@@ -1,7 +1,3 @@
-// Shortcuts. A pinned shortcut shows on the new-chat page in place of the fixed starters, which come back when none is
-// pinned and send their text when clicked; `/` opens the launcher, and picking a shortcut opens its start page in the
-// tab before the run and sends its text as the user's message with its mode; a start page on a blocked site is refused
-// before anything is sent; Settings → Shortcuts lists them.
 import { deleteShortcut, listShortcuts, saveShortcut } from '@src/store/shortcuts';
 import { getConversation } from '@src/store/conversations';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
@@ -62,19 +58,16 @@ defineCheck({
     const id = page.id!;
     try {
       const empty = await panel(id, 'read');
-      // The pinned shortcut shows by its description, in place of the fixed starters; the unpinned one does not.
       const pinnedOnEmpty =
         empty.body.includes('Say the title of the start page') &&
         !empty.body.includes('A start page on a blocked site') &&
         !empty.body.includes('Star us on GitHub');
 
-      // The blocked start page: nothing is sent, the panel says why.
       await panel(id, 'type-send', { text: '/blocked' });
       await sleep(800);
       const blocked = await panel(id, 'read');
       const requestsAfterBlocked = (await (await fetch('http://localhost:8787/__llm/requests')).json()) as unknown[];
 
-      // The launcher: `/page` and Enter picks the shortcut.
       await scriptReplies([{ text: 'The page is called Kq7Answer.' }]);
       await panel(id, 'type-send', { text: '/page' });
       const after = await waitForText(id, 'Kq7Answer', 20_000);
@@ -94,7 +87,6 @@ defineCheck({
       const settingsPage = (await options('read')).body ?? '';
       await chrome.tabs.remove(settings.id!);
 
-      // With no shortcut pinned, a new chat offers the fixed starters, and one click sends the text behind the label.
       for (const s of await listShortcuts()) await deleteShortcut(s.id);
       await panel(id, 'click', { label: 'New chat' });
       await sleep(800);

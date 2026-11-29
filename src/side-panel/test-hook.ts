@@ -1,6 +1,3 @@
-// Unattended checks drive the panel through this hook. It exists only in autorun builds (WXT_AUTORUN_URL set);
-// normal builds compile it away, so no message can type into the panel or press its buttons.
-// The options page uses the same hook, addressed as 'options'.
 export function installTestHook(tabId: number, target: 'panel' | 'options' = 'panel'): void {
   if (!import.meta.env.WXT_AUTORUN_URL) return;
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -27,7 +24,6 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
               .split('\n')
               .some(line => line.trim() === message.label),
         );
-        // On request, scrolled into view first, as a user would, so a menu it opens is placed where it shows.
         if (message.scroll) button?.scrollIntoView({ block: 'nearest' });
         button?.click();
         return sendResponse({ ok: !!button });
@@ -42,7 +38,6 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
         return sendResponse({ ok: true });
       }
       case 'field': {
-        // A field's type, read-only state, value and placeholder, by its label.
         const field = document.querySelector<HTMLInputElement>(`input[aria-label="${message.label}"]`);
         return sendResponse({
           ok: !!field,
@@ -52,7 +47,6 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
         });
       }
       case 'drop-files': {
-        // Files dropped on the composer, as a user would drag them in.
         const transfer = new DataTransfer();
         for (const f of message.files as Array<{ name: string; type: string; text?: string; base64?: string }>) {
           const body = f.base64 ? Uint8Array.from(atob(f.base64), c => c.charCodeAt(0)) : (f.text ?? '');
@@ -62,7 +56,6 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
         return sendResponse({ ok: !!input });
       }
       case 'toggle': {
-        // A checkbox in the label whose text starts with `label`.
         const box = [...document.querySelectorAll('label')]
           .find(l => l.innerText.trim().startsWith(message.label))
           ?.querySelector<HTMLInputElement>('input[type="checkbox"]');
@@ -75,8 +68,6 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
           `button[aria-haspopup="menu"][data-label="${message.label}"]`,
         );
         if (!select && menu) {
-          // A menu button (the composer's mode or model): open it, then pick the item with that value, a menu item or a
-          // pill of the model menu's effort row.
           if (menu.getAttribute('aria-expanded') !== 'true') menu.click();
           setTimeout(() => {
             const item = document.querySelector<HTMLElement>(
@@ -93,7 +84,6 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
         return sendResponse({ ok: true });
       }
       case 'key': {
-        // A key pressed where the focus is, bubbling to the document as a typed key does.
         const target = (document.activeElement as HTMLElement | null) ?? document.body;
         target.dispatchEvent(
           new KeyboardEvent('keydown', {
@@ -145,9 +135,7 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
           inputDisabled: input?.disabled ?? null,
           activityImages: document.querySelectorAll('[data-role="activity"] img').length,
           chipImages: document.querySelectorAll('[data-role="chips"] img').length,
-          // Icon buttons have no text, so their labels are read separately.
           buttons: [...document.querySelectorAll('button[aria-label]')].map(b => b.getAttribute('aria-label')),
-          // The open menu's box and the viewport's width, to see that it fits a narrow panel.
           menu: (() => {
             const r = document.querySelector('[role="menu"]')?.getBoundingClientRect();
             const pills = [...document.querySelectorAll('[role="radio"]')].map(p => p.getBoundingClientRect().right);
@@ -162,11 +150,9 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
                 }
               : null;
           })(),
-          // The model menu's effort pills, when it is open: their values, the checked one marked.
           pills: [...document.querySelectorAll<HTMLElement>('[role="radio"]')].map(
             b => `${b.dataset.value}${b.getAttribute('aria-checked') === 'true' ? '*' : ''}`,
           ),
-          // Disabled buttons by their label, or their text when they have none.
           disabled: [...document.querySelectorAll<HTMLElement>('button:disabled')].map(
             b => b.getAttribute('aria-label') ?? b.innerText,
           ),

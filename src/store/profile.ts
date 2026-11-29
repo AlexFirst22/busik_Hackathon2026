@@ -1,14 +1,9 @@
-// The user's local profile: answers they agreed to keep (name, e-mail, phone…), so the next form offers them instead of
-// asking again. Kept only in chrome.storage.local on this computer, written only after the user said yes on the form,
-// and never holds a password, a card number or a code: those go to the in-memory vault (src/extension/secrets.ts).
 import { createStorage } from './storage';
 
 export interface ProfileValue {
-  /** The label the form showed, for Settings. */
   label: string;
   value: string;
   updatedAt: string;
-  /** Where it came from: read from About me, or answered in a form (none). */
   source?: 'about';
 }
 
@@ -18,10 +13,8 @@ export const PROFILE_KEY = 'nb.profile';
 
 export const profileStorage = createStorage<Profile>(PROFILE_KEY, {}, { liveUpdate: true });
 
-/** A field key: lower-case letters, digits and underscores, such as `email` or `date_of_birth`. */
 export const FIELD_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
-/** A field for a password or a one-time code: asked as a secret field, never stored. Card fields count too. */
 export function isSecretField(key: string, label: string): boolean {
   return (
     isCardField(key, label) ||
@@ -31,12 +24,10 @@ export function isSecretField(key: string, label: string): boolean {
   );
 }
 
-/** A card number or security code field: never asked in a form; paying is the user's step on the page. */
 export function isCardField(key: string, label: string): boolean {
   return /(cvv|cvc|csc|card.?num|credit.?card|číslo karty|номер карты|платёжн|платежн)/i.test(`${key} ${label}`);
 }
 
-/** Stores answers the user agreed to keep; empty answers are skipped. */
 export async function saveToProfile(values: Array<{ key: string; label: string; value: string }>): Promise<number> {
   const keep = values.filter(v => FIELD_KEY.test(v.key) && v.value.trim() && !isSecretField(v.key, v.label));
   if (!keep.length) return 0;
@@ -50,7 +41,6 @@ export async function saveToProfile(values: Array<{ key: string; label: string; 
   return keep.length;
 }
 
-/** Other keys forms use for the same data, by the profile's own key. */
 const ALIASES: Record<string, string[]> = {
   first_name: ['given_name', 'firstname', 'name_first', 'forename', 'meno', 'krstne_meno', 'imya', 'imia'],
   last_name: ['surname', 'family_name', 'lastname', 'name_last', 'priezvisko', 'familiya', 'prizvyshche'],
@@ -69,11 +59,6 @@ const CANONICAL = new Map<string, string>(
   Object.entries(ALIASES).flatMap(([key, others]) => [[key, key] as const, ...others.map(o => [o, key] as const)]),
 );
 
-/**
- * The saved value for a form's key: the key itself, the same data under another key (`surname` is `last_name`), or a
- * name made from its parts: a full name from first and last, or the first and last from a full name of two words or
- * more (the last word is the surname).
- */
 export function profileValue(profile: Profile, key: string): string | undefined {
   const own = profile[key]?.value;
   if (own) return own;

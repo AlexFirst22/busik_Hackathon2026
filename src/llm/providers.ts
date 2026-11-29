@@ -1,6 +1,3 @@
-// Provider factories, ported from the current Migra Perun's src/background/llm/providers.ts and reduced to the
-// providers of the first release. The loop runs tools itself, so a model handle is only a model, its call settings and
-// its provider options.
 import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogle } from '@ai-sdk/google';
@@ -10,14 +7,12 @@ import type { LanguageModel } from 'ai';
 export type ProviderKind =
   'anthropic' | 'openai' | 'gemini' | 'openai-compatible' | 'ollama' | 'lmstudio' | 'openrouter' | 'bedrock';
 
-/** Everything needed to call one model. The key is passed in; src/llm never reads storage. */
 export interface ModelSpec {
   kind: ProviderKind;
   modelName: string;
   apiKey?: string;
   baseUrl?: string;
   maxOutputTokens?: number;
-  /** For a local server: at most this many requests at once to it. */
   maxConcurrent?: number;
 }
 
@@ -27,12 +22,10 @@ export interface ChatModel {
   spec: ModelSpec;
   model: LanguageModel;
   providerOptions?: ProviderOptions;
-  /** The cost of the latest response, when the provider reports one the SDK does not pass on (OpenRouter). */
   takeCost?: () => Promise<number | undefined>;
 }
 
 export interface CreateModelOptions {
-  /** Custom fetch, used by tests to inspect requests. */
   fetch?: typeof fetch;
 }
 
@@ -42,10 +35,6 @@ export const DEFAULT_BASE_URLS: Partial<Record<ProviderKind, string>> = {
   openrouter: 'https://openrouter.ai/api/v1',
 };
 
-/**
- * The kinds that speak chat completions at a base URL. Their servers may refuse `reasoning_effort`, which the run's
- * fallback handles, and Test models probes them for reasoning.
- */
 export const CHAT_COMPLETIONS_KINDS: readonly ProviderKind[] = [
   'openai-compatible',
   'ollama',
@@ -53,21 +42,12 @@ export const CHAT_COMPLETIONS_KINDS: readonly ProviderKind[] = [
   'openrouter',
 ];
 
-/**
- * An AWS region name, such as us-east-1 or ap-southeast-2: the only text a Bedrock host name is built from. Only the
- * regions under amazonaws.com: China's and the isolated and sovereign clouds' have other domains.
- */
 const AWS_REGION = /^(?!cn-|us-iso|eu-isoe-)[a-z]{2}(-[a-z]+)+-\d+$/;
 
-/** The Bedrock endpoint of a region: `bedrock` lists the models, `bedrock-runtime` runs them. */
 export function bedrockEndpoint(service: 'bedrock' | 'bedrock-runtime', region: string): string {
   return `https://${service}.${region}.amazonaws.com`;
 }
 
-/**
- * AWS region for Bedrock: a bare region, or a Bedrock URL that contains one. Undefined when the text names no region,
- * so the key is never sent to a host other than AWS's.
- */
 export function bedrockRegion(baseUrl?: string): string | undefined {
   const text = baseUrl?.trim().toLowerCase() || 'us-east-1';
   const fromHost = /^(?:https?:\/\/)?bedrock(?:-runtime)?\.([a-z0-9-]+)\.amazonaws\.com\/?$/.exec(text)?.[1];
@@ -75,10 +55,6 @@ export function bedrockRegion(baseUrl?: string): string | undefined {
   return AWS_REGION.test(region) ? region : undefined;
 }
 
-/**
- * A Bedrock API key is used as a bearer token. An access key ID and secret, and an optional
- * session token, are written in one field separated by colons.
- */
 export function parseBedrockKey(apiKey?: string): {
   apiKey?: string;
   accessKeyId?: string;
@@ -97,21 +73,12 @@ export function parseBedrockKey(apiKey?: string): {
   return { accessKeyId, secretAccessKey: rest.slice(0, second).trim(), ...(sessionToken ? { sessionToken } : {}) };
 }
 
-/**
- * A fetch that hides the entered key in a refused response. AWS's error text can quote the request it expected, with the
- * session token in it, and that text is shown to the user and kept in the conversation. Each part of the key, as it is
- * and URL-encoded, becomes `[redacted]`; a part shorter than 8 characters is left, so ordinary words are not replaced.
- * A response that is OK is passed through unread.
- */
 export function redactingFetch(apiKey: string | undefined, base?: typeof fetch): typeof fetch {
   const creds = parseBedrockKey(apiKey);
   const parts = [creds.apiKey, creds.accessKeyId, creds.secretAccessKey, creds.sessionToken]
     .filter((part): part is string => !!part && part.length >= 8)
-    // As entered, URL-encoded, and escaped inside a JSON string (`/` may be written `\/`).
     .flatMap(part => [part, encodeURIComponent(part), JSON.stringify(part).slice(1, -1).replaceAll('/', '\\/')]);
-  // The longest first, so a part inside another is not replaced in it first.
   const unique = [...new Set(parts)].sort((a, b) => b.length - a.length);
-  // The global fetch is looked up at each call, as the SDK does when it is given none.
   const send: typeof fetch = base ?? ((input, init) => globalThis.fetch(input, init));
   if (unique.length === 0) return send;
   return async (input, init) => {
@@ -119,7 +86,6 @@ export function redactingFetch(apiKey: string | undefined, base?: typeof fetch):
     if (response.ok) return response;
     let body = await response.text();
     for (const part of unique) body = body.split(part).join('[redacted]');
-    // The body is now plain text of another length.
     const headers = new Headers(response.headers);
     headers.delete('content-length');
     headers.delete('content-encoding');
@@ -127,10 +93,6 @@ export function redactingFetch(apiKey: string | undefined, base?: typeof fetch):
   };
 }
 
-/**
- * Why a Bedrock card cannot be used as it stands, or undefined when it can. A key with a part missing is refused: the
- * AWS SDK would fill the gap from the environment's AWS credentials.
- */
 export function bedrockProblem(baseUrl?: string, apiKey?: string): string | undefined {
   if (!bedrockRegion(baseUrl)) return 'The Bedrock region must be an AWS region, such as us-east-1.';
   const creds = parseBedrockKey(apiKey);
@@ -138,13 +100,8 @@ export function bedrockProblem(baseUrl?: string, apiKey?: string): string | unde
   return 'Bedrock needs an API key, or an access key ID and secret separated by a colon.';
 }
 
-/**
- * The OpenAI-compatible endpoint of an Ollama or LM Studio server: `/v1` is added unless the address ends with it,
- * so the user can type the server's address (ported).
- */
 export function openAICompatibleBaseUrl(kind: ProviderKind, baseUrl?: string): string | undefined {
   const fallback = DEFAULT_BASE_URLS[kind];
-  // OpenRouter's address is fixed: the card has no field for it.
   if (kind === 'openrouter') return fallback;
   const url = (baseUrl?.trim() || fallback)?.replace(/\/+$/, '');
   if (!url) return undefined;
@@ -160,11 +117,9 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       const anthropic = createAnthropic({
         apiKey,
         ...(spec.baseUrl ? { baseURL: spec.baseUrl } : {}),
-        // The service worker sends an Origin header, so Anthropic requires this opt-in for browser access.
         headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
         fetch,
       });
-      // The prompt cache, switched on for the whole request: the API places the breakpoint itself.
       return {
         spec,
         model: anthropic(modelName),
@@ -176,9 +131,6 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       return { spec, model: google(modelName) };
     }
     case 'openai': {
-      // The Responses API: GPT-6 models refuse function tools with reasoning on chat completions. Nothing is stored
-      // at OpenAI; each turn sends the whole history, and tool calls go back without item ids. The SDK detects the
-      // reasoning models itself.
       const openai = createOpenAI({ apiKey, ...(spec.baseUrl ? { baseURL: spec.baseUrl } : {}), fetch });
       return {
         spec,
@@ -189,8 +141,6 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
     case 'bedrock': {
       const problem = bedrockProblem(spec.baseUrl, apiKey);
       if (problem) {
-        // Refused at the first request rather than here, so the user sees it as a failed test or turn. The placeholder
-        // key and the endpoint keep the SDK from reading AWS settings from the environment.
         const refused = createAmazonBedrock({
           region: 'us-east-1',
           baseURL: bedrockEndpoint('bedrock-runtime', 'us-east-1'),
@@ -201,8 +151,6 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       }
       const region = bedrockRegion(spec.baseUrl)!;
       const creds = parseBedrockKey(apiKey);
-      // The endpoint and the auth are both given, so the SDK reads neither from the environment (AWS_ENDPOINT_URL,
-      // AWS_BEARER_TOKEN_BEDROCK): an empty apiKey means SigV4 with the access key entered.
       const bedrock = createAmazonBedrock({
         region,
         baseURL: bedrockEndpoint('bedrock-runtime', region),
@@ -213,13 +161,11 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       return { spec, model: bedrock(modelName) };
     }
     default: {
-      // Ollama, LM Studio, OpenRouter and any other OpenAI-compatible server: chat completions at the base URL.
       const accounting = kind === 'openrouter' ? usageAccounting(fetch ?? globalThis.fetch) : null;
       const openai = createOpenAI({
         apiKey: apiKey || kind,
         baseURL: openAICompatibleBaseUrl(kind, spec.baseUrl),
         ...(kind === 'openrouter' ? { headers: { 'X-Title': 'Byrokrat' } } : {}),
-        // OpenRouter reports a request's cost in its usage when asked.
         fetch: accounting?.fetch ?? fetch,
       });
       return {
@@ -232,10 +178,6 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
   }
 }
 
-/**
- * OpenRouter's usage accounting: each request asks for it, and the cost in the final usage chunk is read from a copy of
- * the stream, because the SDK's schema does not keep it.
- */
 export function usageAccounting(base: typeof fetch): {
   fetch: typeof fetch;
   takeCost: () => Promise<number | undefined>;

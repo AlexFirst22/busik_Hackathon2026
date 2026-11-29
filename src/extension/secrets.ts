@@ -1,9 +1,3 @@
-// The secret vault: passwords and one-time codes the user typed into a `request_fields` form, and codes read from the
-// user's e-mail (`email_code`). The model never sees them: it gets a placeholder, `{{secret:password}}`, and writes
-// that into a page's field with `set` or `type`. The layer port puts the real value in (a password only into a
-// password or code field, a code into a text field: the layer's gate checks that), only on the site the secret is for,
-// and takes it out of every result the model reads. Kept in memory for the browser
-// session only, per conversation; never written to storage.
 import { siteOf } from '@src/browser-control';
 import type { Result, Session } from '@src/browser-control';
 
@@ -17,23 +11,19 @@ export type SecretKind = 'password' | 'code';
 interface Secret {
   value: string;
   kind: SecretKind;
-  /** The site it was first typed on; later uses must be on the same site. */
   site?: string;
 }
 
 export class SecretVault {
   #secrets = new Map<string, Secret>();
 
-  /** Codes this vault held before, so `email_code` with `fresh` can skip one the site already refused. */
   #seen = new Set<string>();
 
-  /** A new secret; without `site`, it is for the site it is first used on. */
   put(key: string, value: string, kind: SecretKind = 'password', site?: string): void {
     this.#secrets.set(key, { value, kind, ...(site ? { site } : {}) });
     if (kind === 'code') this.#seen.add(value);
   }
 
-  /** Whether this code was given before in this conversation. */
   seen(value: string): boolean {
     return this.#seen.has(value);
   }
@@ -47,7 +37,6 @@ export class SecretVault {
     this.#seen.clear();
   }
 
-  /** Every secret value in `text` becomes its placeholder; values shorter than 4 characters are left alone. */
   redact(text: string): string {
     let out = text;
     for (const [key, s] of [...this.#secrets].sort((a, b) => b[1].value.length - a[1].value.length)) {
@@ -59,17 +48,12 @@ export class SecretVault {
     return out;
   }
 
-  /** A result with every secret taken out of its text and data. */
   redactResult(result: Result): Result {
     if (!this.#secrets.size) return result;
     const data = result.data === undefined ? undefined : JSON.parse(this.redact(JSON.stringify(result.data)));
     return { ...result, text: this.redact(result.text), ...(data !== undefined ? { data } : {}) };
   }
 
-  /**
-   * Runs a layer call. A call that names a secret must be `set` or `type` with the placeholder as its whole value
-   * and no submit; the value is put in, and the session allows it into a password or code field for this call only.
-   */
   async call(
     session: Session,
     tool: string,
@@ -113,7 +97,6 @@ function refused(reason: string): Result {
   return { ok: false, text: `error INVALID_ARGUMENT (nothing sent)\n${reason}` };
 }
 
-/** The address of the tab a call acts on: a ref's own tab, then `tabId`, then the session's active tab. */
 async function tabUrl(session: Session, args: Record<string, unknown>): Promise<string> {
   const target = args.target as { ref?: unknown } | undefined;
   const fromRef = typeof target?.ref === 'string' ? session.controller.registry.get(target.ref)?.tabId : undefined;

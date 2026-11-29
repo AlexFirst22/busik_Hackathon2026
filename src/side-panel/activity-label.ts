@@ -1,5 +1,3 @@
-// Plain-language rows of the activity block, built from the call's arguments and the layer's receipt. Page strings are
-// kept as the layer quoted them («…») and rendered as text.
 import type { ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
@@ -21,9 +19,7 @@ interface LeanResult {
 
 export interface ActivityLine {
   label: string;
-  /** "no effect", "submit · allowed by you" and the like. */
   tags: string[];
-  /** Detail lines: an address the agent wrote, requests seen during an unclassified action. */
   details: string[];
 }
 
@@ -56,7 +52,6 @@ const ALLOWED: Record<string, MessageKey> = {
   auto: 'act.allowedAuto',
 };
 
-/** Typed values are masked in what the panel shows, as in the audit log. */
 export function maskArgs(args: unknown): unknown {
   if (!args || typeof args !== 'object') return args;
   const out: Record<string, unknown> = { ...(args as Record<string, unknown>) };
@@ -76,7 +71,6 @@ export function activityLine(row: ToolRow): ActivityLine {
   const args = (row.args ?? {}) as Record<string, unknown>;
   const result = row.result as LeanResult | undefined;
   const receipt = result?.receipt;
-  // The receipt's target without its ref: "[a2] button «Send»" reads as "button «Send»".
   const target = (receipt?.target ?? '').replace(/^\[[^\]]*\]\s*/, '');
   const tags: string[] = [];
   const details: string[] = [];
@@ -84,7 +78,6 @@ export function activityLine(row: ToolRow): ActivityLine {
   if (row.tool === 'navigate') {
     const url = String(args.url ?? args.action ?? '');
     label = t('act.navigate', { url });
-    // An address the agent wrote itself is marked as such.
     if (args.url) details.push(t('act.writtenByAgent'));
   } else if (row.tool === 'tabs') {
     const action = String(args.action ?? 'list');
@@ -103,7 +96,6 @@ export function activityLine(row: ToolRow): ActivityLine {
   } else if (row.tool === 'press') {
     label = t('act.press', { keys: String(args.keys ?? '') });
   } else if (row.tool === 'opened') {
-    // The outline the loop sent with the user's message when the run began, without the page's title.
     label = t('act.snapshot');
   } else if (row.tool === 'read') {
     label = t(args.ref ? 'act.readElement' : args.offset ? 'act.readMore' : 'act.read');
@@ -116,13 +108,11 @@ export function activityLine(row: ToolRow): ActivityLine {
   if (receipt?.sensitive) {
     tags.push(receipt.allowedBy ? `${receipt.sensitive} · ${t(ALLOWED[receipt.allowedBy])}` : receipt.sensitive);
   } else if (receipt) {
-    // For an action that was not classified, the requests the layer saw, as a plain detail.
     for (const signal of receipt.effect?.signals ?? []) {
       const request = /^request: (\w+) «([^»]*)»/.exec(signal);
       if (request && request[1] !== 'GET') details.push(t('act.observed', { method: request[1], path: request[2] }));
     }
   }
-  // Downloads the page began are reported, not held: the file's name and where it came from.
   for (const d of receipt?.downloads ?? []) {
     let from = d.url;
     try {

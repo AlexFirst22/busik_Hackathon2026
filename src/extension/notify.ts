@@ -1,7 +1,3 @@
-// Attention: when a run needs the user, or finishes, while no panel of its conversation is in view, a system
-// notification says so. Its text is the extension's own words and a site the extension read from the tab; never page or
-// model text. A click brings the run's tab to the front. Notifications need a permission the user may not have allowed
-// yet; without it, the toolbar badge is the only signal.
 import { siteOf } from '@src/browser-control';
 import type { OpenPrompt } from '@src/ui/protocol';
 
@@ -44,7 +40,6 @@ async function show(id: string, message: string, tabId: number | undefined): Pro
     .catch(() => undefined);
 }
 
-/** The deadline radar's reminder: how many dates are due soon, in the extension's own words. */
 export async function notifyRadar(count: number): Promise<void> {
   await show(
     'radar',
@@ -63,14 +58,12 @@ function onClicked(id: string): void {
   const tabId = tabOfNotification.get(id);
   clearNotification(id);
   if (tabId === undefined) return;
-  // A click is a user gesture: the panel may open here (it is not known whether Chrome accepts it).
   chrome.sidePanel.open({ tabId }).catch(() => undefined);
   void chrome.tabs.update(tabId, { active: true }).then(tab => {
     if (tab?.windowId !== undefined) void chrome.windows.update(tab.windowId, { focused: true });
   });
 }
 
-/** The click listener, once chrome.notifications exists: when the worker starts, or when the user allows it later. */
 function listen(): void {
   if (chrome.notifications && !chrome.notifications.onClicked.hasListener(onClicked)) {
     chrome.notifications.onClicked.addListener(onClicked);

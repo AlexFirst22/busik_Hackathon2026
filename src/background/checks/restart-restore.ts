@@ -1,7 +1,3 @@
-// Restarts: stored state as a stopped worker leaves it, then the restore that runs at worker start. Four cases: a run
-// cut off mid-batch, whose queued message stays stored until a panel has it; a hand-over that fill_form met after
-// setting two fields; the same with the tab gone; a run stored as paused by the Take over the panel once had, with a
-// panel that subscribed before the restore.
 import { runManager } from '@src/extension/index';
 import type { PanelConnection } from '@src/extension/run-manager';
 import type { PanelEvent } from '@src/ui/protocol';
@@ -102,7 +98,6 @@ defineCheck({
     await seedFixtureModel();
     const report: Record<string, unknown> = {};
 
-    // 1. A run cut off mid-batch.
     const a = await createConversation({ mode: 'ask', title: 'Cut off' });
     await appendEntry(a.id, { type: 'message', message: { role: 'user', parts: [{ type: 'text', text: 'Do it' }] } });
     await appendEntry(a.id, {
@@ -125,17 +120,14 @@ defineCheck({
       }),
     );
 
-    // 2. A hand-over that fill_form met after setting two fields.
     const page = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/g-handover.html`, active: false });
     await waitForLoad(page.id!);
     const b = await handoverCase(page.id!);
-    // 3. The same with the tab gone.
     const gone = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/g-handover.html`, active: false });
     await waitForLoad(gone.id!);
     const c = await handoverCase(gone.id!);
     await chrome.tabs.remove(gone.id!);
 
-    // 4. A run stored as paused by an older build, with a message queued, and a panel already open on it.
     const d = await createConversation({ mode: 'ask', title: 'Taken over' });
     await appendEntry(d.id, { type: 'message', message: { role: 'user', parts: [{ type: 'text', text: 'Go' }] } });
     await putRun(
@@ -155,7 +147,6 @@ defineCheck({
     ]);
     await runManager.restore();
 
-    // Case 4: the open panel learns the restored status and gets the queued message; the record then lets it go.
     runManager.connections.delete(early);
     early.unsubscribe?.();
     const status = seen.filter(e => e.type === 'run_status').at(-1);
@@ -171,7 +162,6 @@ defineCheck({
     );
     if ((await getRun(d.id))?.status !== 'stopped') throw new Error('case 4: not stored as stopped');
 
-    // Case 1's queued message waits in the record while no panel is open, so another restart keeps it.
     report.cutOffKept = (await getRun(a.id))?.steering.map(q => q.text);
     if ((await getRun(a.id))?.steering[0]?.text !== 'queued before the restart')
       throw new Error('case 1: the queued message is not kept until a panel has it');
@@ -187,7 +177,6 @@ defineCheck({
       throw new Error(`case 1 results: ${JSON.stringify(ra)}`);
     }
 
-    // Only the cards open again, with "If you already did this, press Done".
     const cardB = await until(
       async () => runManager.broker.promptsOf(b)[0],
       p => !!p,
@@ -214,11 +203,9 @@ defineCheck({
     ) {
       throw new Error(`case 2 result: ${rb.f}`);
     }
-    // Nothing was set again: the fresh observation shows the card's fields as they were (empty here).
     const nameLine = rb.f.split('\n').find(l => /textbox "Name on card"/.test(l)) ?? '';
     report.nameField = nameLine.trim();
     if (/ = /.test(nameLine)) throw new Error(`case 2: a field was set again: ${nameLine}`);
-    // The run continues after Done: the fake model's done ends it.
     await until(
       async () => (await getConversation(b))?.status,
       s => s === 'done' || s === 'failed',

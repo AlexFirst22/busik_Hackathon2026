@@ -1,5 +1,3 @@
-// Restoring a run after the worker restarted. Pure: it reads the run record and the branch and says what to write and
-// what to reopen. The worker calls no model and runs no tool on its own; a run continues only when the user acts.
 import type { Entry, EntryOf, PendingPrompt, RunRecord, RunStatus } from '@src/store/types';
 import { openCalls } from './records';
 import { kindOf } from './tools';
@@ -12,19 +10,13 @@ export const SKIPPED_RESTART = 'skipped: the extension restarted before this cal
 export const RESTART_NOTE = 'the browser connection restarted; all refs are invalid; take a snapshot first.';
 
 export interface RestorePlan {
-  /** Results for calls that have none (intents and calls that never started). */
   results: Array<{ toolCallId: string; toolName: string; text: string; isError: true }>;
   status: RunStatus;
   reason?: string;
-  /** A card to open again, with a new ID: a hand-over or an ask_user question. */
   reopen?: PendingPrompt & { toolCallId?: string };
   note: string;
 }
 
-/**
- * A run stored as paused by Take over, which the panel had until
- * 2026-10-09. It is restored as stopped, as if the user had pressed Stop.
- */
 export function takenOver(run: RunRecord): boolean {
   return (run.status as string) === 'paused';
 }
@@ -45,7 +37,6 @@ export function planRestore(run: RunRecord, branch: Entry[]): RestorePlan {
   let reopen: RestorePlan['reopen'];
   for (const call of calls) {
     if (call.toolCallId === handoverCall) continue;
-    // An ask_user question waiting for the user opens again; its answer continues the same call.
     if (
       call.toolName === 'ask_user' &&
       call.hasIntent &&
@@ -77,10 +68,8 @@ export function planRestore(run: RunRecord, branch: Entry[]): RestorePlan {
     reason = 'The extension restarted during this run.';
   } else if (run.status === 'awaiting_user') {
     if (prompt?.kind === 'handover' && handoverCall) {
-      // Only the card opens again; the call is answered by the hand-over and never sent again.
       reopen = { ...prompt, toolCallId: handoverCall };
     } else if (!reopen) {
-      // A write card died with the worker: the call is recovered like any interrupted mutation (above).
       status = 'interrupted';
       reason = 'The extension restarted while a card was open.';
     }

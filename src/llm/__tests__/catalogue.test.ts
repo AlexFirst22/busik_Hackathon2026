@@ -1,6 +1,3 @@
-// The catalogue's expected results: for a fixed list of names, the row the lookup chooses, the capability, and what
-// the four efforts become on the wire, with the future names of each family. Regression coverage for the order of the
-// rows.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -27,13 +24,10 @@ const UNKNOWN: Wire = [undefined, 'low', 'medium', 'high'];
 const PRO: Wire = ['medium', 'medium', 'medium', 'high'];
 const HIGH_FOR_MEDIUM: Wire = ['low', 'low', 'high', 'high'];
 
-/** The OpenAI-compatible card at a public host unless a case says otherwise. */
 const CLOUD_URL = 'https://api.example.com/v1';
 const LOCAL_URL = 'http://localhost:8000/v1';
 
-/** [kind, name, row id or null for the defaults, capability, None/Low/Medium/High on the wire, base URL]. */
 const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | undefined, Wire, string?]> = [
-  // Anthropic
   ['anthropic', 'claude-opus-5-5', 'claude-opus-5-5', 'always', ALWAYS],
   ['anthropic', 'claude-fable-5-1', 'claude-fable', 'always', ALWAYS],
   ['anthropic', 'claude-sonnet-5-5', 'claude-sonnet-5-5', 'optional', ALL],
@@ -57,7 +51,6 @@ const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | und
   ['openrouter', 'anthropic/claude-sonnet-5.5', 'claude-sonnet-5-5-openrouter', 'always', ALWAYS],
   ['openrouter', 'anthropic/claude-opus-5.5', 'claude-opus-5-5', 'always', ALWAYS],
   ['openrouter', 'anthropic/claude-opus-4.1', 'claude-opus-4-legacy', 'optional', ALL],
-  // OpenAI
   ['openai', 'o1-mini', 'o1-mini', undefined, UNKNOWN],
   ['openai', 'o1-preview', 'o1-preview', undefined, UNKNOWN],
   ['openai', 'o1', 'o1', 'always', ALWAYS],
@@ -97,7 +90,6 @@ const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | und
   ['openai', 'unknown-model', null, undefined, UNKNOWN],
   ['openrouter', 'openai/gpt-oss-120b', 'gpt-oss-cloud', 'optional', ALL],
   ['openrouter', 'openai/gpt-next', 'openai-family', 'always', ALWAYS],
-  // Google
   ['gemini', 'gemini-3-pro-preview', 'gemini-3-pro-preview', 'always', HIGH_FOR_MEDIUM],
   ['gemini', 'gemini-3.1-pro-preview', 'gemini-3-pro', 'always', ALWAYS],
   ['gemini', 'gemini-3.1-pro-preview-customtools', 'gemini-3-pro', 'always', ALWAYS],
@@ -121,7 +113,6 @@ const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | und
   ['gemini', 'gemini-3.8-flash-preview-tts', 'gemini-media', 'none', NOTHING],
   ['gemini', 'gemini-3.1-flash-image', 'gemini-media', 'none', NOTHING],
   ['gemini', 'gemini-9-ultra', 'gemini-family', 'always', ALWAYS],
-  // xAI
   ['openai-compatible', 'grok-4.3', 'grok-4-3', 'optional', ALL],
   ['openai-compatible', 'grok-4.6', 'grok-4-5-to-7', 'always', ALWAYS],
   ['openai-compatible', 'grok-5', 'grok-4-5-to-7', 'always', ALWAYS],
@@ -131,7 +122,6 @@ const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | und
   ['openai-compatible', 'grok-4.7', 'grok-4-7', 'always', ALWAYS],
   ['openrouter', 'x-ai/grok-4.7', 'grok-4-7-openrouter', 'always', ALWAYS],
   ['openai-compatible', 'grok-code-fast', 'grok-family', 'always', ALWAYS],
-  // DeepSeek
   ['openai-compatible', 'deepseek-v4-flash', 'deepseek-flash', 'always', ALWAYS],
   ['openai-compatible', 'deepseek-flash', 'deepseek-flash', 'always', ALWAYS],
   ['openai-compatible', 'deepseek-v4.1-flash', 'deepseek-flash', 'always', ALWAYS],
@@ -154,7 +144,6 @@ const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | und
     ['none', 'high', 'high', 'xhigh'],
   ],
   ['openai-compatible', 'deepseek-v5', 'deepseek-family', 'always', ALWAYS],
-  // Moonshot and Zhipu
   ['openrouter', 'moonshotai/kimi-k3', 'kimi-k3-openrouter', 'optional', ['none', 'low', 'high', 'high']],
   ['openai-compatible', 'kimi-k3', 'kimi-k3', 'always', HIGH_FOR_MEDIUM],
   ['openai-compatible', 'kimi-k4', 'kimi-family', 'always', ALWAYS],
@@ -162,7 +151,6 @@ const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | und
   ['openai-compatible', 'glm-5.3-flash', 'glm-5-3-flash', 'always', HIGH_FOR_MEDIUM],
   ['openrouter', 'z-ai/glm-5', 'glm-family', 'always', ALWAYS],
   ['openai-compatible', 'glm-6', 'glm-family', 'always', ALWAYS],
-  // Qwen on the cloud
   ['openai-compatible', 'qwen3.8-max', 'qwen3-8-cloud', 'optional', ALL],
   ['openai-compatible', 'qwen3.8-flash', 'qwen3-8-cloud', 'optional', ALL],
   ['openrouter', 'qwen/qwen3.8-max', 'qwen3-8-max-openrouter', 'always', ALWAYS],
@@ -173,12 +161,10 @@ const MATRIX: Array<[ProviderKind, string, string | null, ReasoningSupport | und
   ['openai-compatible', 'qwen3.8-omni-flash', 'qwen3-8-omni', 'optional', ['none', 'low', 'medium', 'xhigh']],
   ['openai-compatible', 'qwen3.8-plus', 'qwen-family', 'always', ALWAYS],
   ['openai-compatible', 'qwen3.5-plus', 'qwen-family', 'always', ALWAYS],
-  // Mistral
   ['openai-compatible', 'mistral-large-2512', 'mistral-cloud', 'none', NOTHING],
   ['openrouter', 'mistralai/mistral-medium-3.1', 'mistral-cloud', 'none', NOTHING],
   ['openai-compatible', 'mistral-large-4-0', 'mistral-family', 'always', ALWAYS],
   ['openai-compatible', 'mistral-medium-3-5', 'mistral-family', 'always', ALWAYS],
-  // Local servers: no family row applies there
   ['ollama', 'qwen3-vl:8b', 'qwen3-vl-local', 'optional', ALL],
   ['ollama', 'Qwen3:8B', 'qwen3-local', 'optional', ALL],
   ['lmstudio', 'qwen3-4b', 'qwen3-local', 'optional', ALL],
@@ -257,8 +243,6 @@ describe('the catalogue', () => {
   });
 });
 
-// Recorded documentation facts, separate from lookup and wire coverage. Endpoint limits can change independently of
-// vendor limits; these are snapshots of the sources on the rows, not live API tests.
 describe('documented model windows and vision (2026-10-10)', () => {
   const facts: Array<[ProviderKind, string, number, boolean]> = [
     ['openai', 'gpt-6.1-sol', 1_050_000, true],
@@ -292,7 +276,6 @@ describe('documented model windows and vision (2026-10-10)', () => {
   ];
   it.each(facts)('%s %s', (kind, modelName, contextWindow, vision) => {
     const baseUrl = kind === 'openai-compatible' ? CLOUD_URL : undefined;
-    // No row states an output limit: every model gets the fixed one.
     expect(resolveProfile({ kind, modelName, baseUrl })).toMatchObject({
       contextWindow,
       maxOutput: OUTPUT_LIMIT,
@@ -349,7 +332,6 @@ describe('the send rule', () => {
 describe('profiles and pairs', () => {
   it('takes each fact from the first source that states it', () => {
     const at = '';
-    // tested over fromApi over the row, fact by fact.
     expect(resolveProfile({ kind: 'ollama', modelName: 'qwen3:8b', tested: { reasons: false, at } }).reasoning).toBe(
       'none',
     );
@@ -361,11 +343,9 @@ describe('profiles and pairs', () => {
         tested: { acceptsNone: true, at },
       }).reasoning,
     ).toBe('optional');
-    // A bare "reasons" leaves None to the row: Gemini 2.5 Flash stays optional.
     expect(
       resolveProfile({ kind: 'gemini', modelName: 'gemini-2.5-flash', fromApi: { reasons: true, at } }).reasoning,
     ).toBe('optional');
-    // "Reasons" with None unknown is always; a family row states "reasons" only.
     expect(resolveProfile({ kind: 'ollama', modelName: 'mystery', fromApi: { reasons: true, at } }).reasoning).toBe(
       'always',
     );
@@ -373,7 +353,6 @@ describe('profiles and pairs', () => {
       resolveProfile({ kind: 'anthropic', modelName: 'claude-mystery-9', fromApi: { acceptsNone: true, at } })
         .reasoning,
     ).toBe('optional');
-    // Window, output and vision: overrides, then tested, then fromApi, then the row.
     const profile = resolveProfile({
       kind: 'anthropic',
       modelName: 'claude-mystery-9',
@@ -412,8 +391,6 @@ describe('profiles and pairs', () => {
 });
 
 describe('Bedrock ids', () => {
-  // Every text model and inference profile id recorded from ap-southeast-1 on 2026-11-10, with the row it must find, or
-  // null for the defaults (Amazon Nova, TwelveLabs, and an embedding profile no row is for).
   const expected: Array<[string, string | null]> = [
     ['anthropic.claude-opus-5', 'claude-5'],
     ['openai.gpt-6-astra', 'gpt-6'],
@@ -519,7 +496,6 @@ describe('Bedrock ids', () => {
     expect(bedrockName('apac.amazon.nova-micro-v1:0')).toBe('nova-micro');
     expect(bedrockName('anthropic.claude-3-sonnet-20240229-v1:0:200k')).toBe('claude-3-sonnet-20240229');
     expect(bedrockName('anthropic.claude-opus-4-6-v1')).toBe('claude-opus-4-6');
-    // A leading part with a digit is the model's: its dot stays.
     expect(bedrockName('openai.gpt-5.4')).toBe('gpt-5.4');
     expect(bedrockName('global.openai.gpt-5.4')).toBe('gpt-5.4');
   });
@@ -532,7 +508,6 @@ describe('Bedrock ids', () => {
         vision: true,
       });
     }
-    // On another kind the same names keep their rows, and an id with Bedrock's shape is not read as one.
     expect(findRow('openrouter', 'qwen/qwen3-coder')?.id).toBe('qwen-family');
     expect(findRow('anthropic', 'anthropic.claude-sonnet-4-6')).toBeUndefined();
   });

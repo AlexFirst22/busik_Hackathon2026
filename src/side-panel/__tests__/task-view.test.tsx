@@ -1,5 +1,3 @@
-// The panel shows the latest task, not the chat's history: the task, its steps, what the agent does now, and once it
-// stopped, a summary with the outcome.
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { latestTask } from '@src/ui/task';

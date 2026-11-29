@@ -11,10 +11,6 @@ export function summarize(tab: chrome.tabs.Tab): TabSummary {
   };
 }
 
-/**
- * Background mode: fixture tabs open in the background, behind a tab the "user" stays on, so the layer's scenarios run
- * on tabs that are not visible.
- */
 let userTab: number | null = null;
 
 export async function setBackgroundMode(on: boolean): Promise<void> {
@@ -31,7 +27,6 @@ export function backgroundUserTab(): number | null {
   return userTab;
 }
 
-/** Opens a tab and resolves once it has finished loading, or after the budget. */
 export async function openTab(url: string, budgetMs = 15_000): Promise<chrome.tabs.Tab> {
   const tab = await chrome.tabs.create({ url, active: userTab === null });
   const tabId = tab.id!;
@@ -46,7 +41,6 @@ export async function openTab(url: string, budgetMs = 15_000): Promise<chrome.ta
       if (id === tabId && info.status === 'complete') done();
     }
     chrome.tabs.onUpdated.addListener(listener);
-    // A fast page may have finished before the listener was added.
     void chrome.tabs.get(tabId).then(t => {
       if (t.status === 'complete' && t.url !== 'about:blank') done();
     });

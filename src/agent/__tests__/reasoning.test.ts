@@ -1,5 +1,3 @@
-// The effort in the loop, with the scripted model: what each turn sends and records, the fallback when a server refuses
-// the option, the summary call at None, and a reply that was all reasoning.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -23,7 +21,6 @@ afterEach(async () => {
 
 type Script = ScriptedReply[] | ((call: ScriptedCall, index: number) => ScriptedReply);
 
-/** A capability as the two facts a test would have learnt. */
 const facts = (support: ReasoningSupport) => ({
   reasons: support !== 'none',
   acceptsNone: support === 'optional',
@@ -37,7 +34,6 @@ async function setup(
     support?: ReasoningSupport;
     kind?: ProviderKind;
     layer?: FakeLayer;
-    /** A vision model with an image in the conversation. */
     image?: true;
   } = {},
 ) {
@@ -131,16 +127,13 @@ describe('a server that refuses the option', () => {
     const { c, loop, scripted, model } = await setup(script, { support: 'optional' });
     const end = await loop.run();
     expect(end).toMatchObject({ status: 'done', turns: 2 });
-    // The first request with the option, the same one without it, then the next turn without it.
     expect(scripted.calls.map(x => x.reasoning)).toEqual(['low', undefined, undefined]);
     expect(scripted.calls[1].prompt).toEqual(scripted.calls[0].prompt);
     expect(model.reasoningDropped).toBe(true);
     const n = await notices(c.id);
     expect(n).toHaveLength(1);
     expect((n[0] as EntryOf<'ui'>).data).toMatchObject({ text: REASONING_DROPPED });
-    // Nothing was recorded as sent.
     expect((await replies(c.id)).every(e => !e.meta?.reasoning)).toBe(true);
-    // The summary call of the same run reads the same handle: nothing is sent there either.
     await summarise(model, [], null);
     expect(scripted.calls.at(-1)!.reasoning).toBeUndefined();
   });
@@ -157,7 +150,6 @@ describe('a server that refuses the option', () => {
     const { loop, scripted, model } = await setup(script, { kind: 'anthropic', support: 'optional' });
     expect((await loop.run()).status).toBe('done');
     expect(scripted.calls.map(x => x.reasoning)).toEqual(['low', undefined]);
-    // A refused level is not stored.
     expect(model.learn).not.toHaveBeenCalled();
   });
 
@@ -220,17 +212,14 @@ describe('a model that refuses the output limit', () => {
       if ((x.maxOutputTokens ?? 0) > 4096) return { error: tooMany };
       return i <= 2 ? { toolCalls: [call('read', {}, 'r')] } : done;
     };
-    // A cloud model with no row: the fixed limit, 16,384.
     const { c, loop, scripted, model } = await setup(script, { kind: 'openrouter' });
     const end = await loop.run();
     expect(end.status).toBe('done');
     expect(end.turns).toBe(2);
-    // 16,384 and 8,192 refused; 4,096 taken, and the second turn sends it at once.
     expect(scripted.calls.map(x => x.maxOutputTokens)).toEqual([16_384, 8192, 4096, 4096]);
     expect(model.profile.maxOutput).toBe(4096);
     expect(model.learn).toHaveBeenCalledWith({ maxOutput: 4096 });
     expect(await notices(c.id)).toHaveLength(0);
-    // The next run of the model starts from what was kept.
     expect(resolveProfile({ kind: 'openrouter', modelName: 'm', tested: { maxOutput: 4096, at: '' } }).maxOutput).toBe(
       4096,
     );

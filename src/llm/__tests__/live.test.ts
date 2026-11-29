@@ -1,8 +1,3 @@
-// A live check of one streamed tool call per provider, run only on request:
-//   NB_LIVE=1 corepack pnpm vitest run src/llm/__tests__/live.test.ts
-// Keys come from the environment and are never written anywhere. Models can be overridden with NB_LIVE_<KIND>.
-// Bedrock takes BEDROCK_API_KEY (a Bedrock API key, or an access key ID and secret separated by a colon) and its
-// region from NB_LIVE_BEDROCK_REGION; a short-term key works only in the region it was made in.
 import { describe, expect, it } from 'vitest';
 import { listModels } from '../connection';
 import { createModel } from '../providers';
@@ -30,7 +25,6 @@ const cases: Array<{ kind: ProviderKind; model: string; key?: string; baseUrl?: 
   },
   {
     kind: 'bedrock',
-    // Through its global inference profile: newer Bedrock models do not run on demand by their own id.
     model: process.env.NB_LIVE_BEDROCK ?? 'global.amazon.nova-2-lite-v1:0',
     key: process.env.BEDROCK_API_KEY,
     baseUrl: bedrockRegion,
@@ -67,7 +61,6 @@ describe.skipIf(!live)('live providers', () => {
       expect(result.toolCalls[0]?.toolName).toBe('click');
       expect(result.toolCalls[0]?.input).toEqual({ ref: 'e7' });
       expect(result.usage?.input).toBeGreaterThan(0);
-      // OpenRouter reports cost; the others do not, and none is made up.
       if (kind === 'openrouter') expect(result.usage?.cost).toBeGreaterThan(0);
       else expect(result.usage?.cost).toBeUndefined();
     },

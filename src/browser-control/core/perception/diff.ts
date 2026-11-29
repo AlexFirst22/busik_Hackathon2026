@@ -1,6 +1,3 @@
-// Snapshot diffs: because refs are durable, the page state after an action can be the changes since the outline the
-// session last saw. The diff is exact: the previous outline with it applied is the fresh outline.
-
 export interface DiffOp {
   op: 'keep' | 'add' | 'remove';
   line: string;
@@ -8,10 +5,8 @@ export interface DiffOp {
 
 const MAX_LINES = 4_000;
 
-/** A line-level edit script by longest common subsequence. */
 export function diffLines(prev: string[], next: string[]): DiffOp[] | null {
   if (prev.length > MAX_LINES || next.length > MAX_LINES) return null;
-  // Trim the common head and tail first; most diffs are small changes in a long outline.
   let head = 0;
   while (head < prev.length && head < next.length && prev[head] === next[head]) head++;
   let tail = 0;
@@ -46,7 +41,6 @@ export function diffLines(prev: string[], next: string[]): DiffOp[] | null {
   return ops;
 }
 
-/** The edit script without the kept lines' text: runs of kept lines become counts. */
 export type CompactOp = number | { add: string } | { remove: string };
 
 export function compactOps(ops: DiffOp[]): CompactOp[] {
@@ -78,7 +72,6 @@ function expand(prev: string[], ops: Array<DiffOp | CompactOp>): DiffOp[] {
   return out;
 }
 
-/** Applies an edit script (full or compact) to the previous lines; the result is the next outline. */
 export function applyDiff(prev: string[], script: Array<DiffOp | CompactOp>): string[] {
   const ops = expand(prev, script);
   const out: string[] = [];
@@ -98,10 +91,6 @@ export function applyDiff(prev: string[], script: Array<DiffOp | CompactOp>): st
 
 const refOf = (line: string) => /^\s*\[(\w+)\]/.exec(line)?.[1];
 
-/**
- * Renders the changes for a model: `+` added, `-` removed, and `~` for a ref whose line changed (a state or value),
- * shown with what it was. Indentation is kept, so added structure reads as in the outline.
- */
 export function renderDiff(
   ops: DiffOp[],
   sinceRev: number,
@@ -122,7 +111,7 @@ export function renderDiff(
     const ref = refOf(line);
     if (op === 'keep') continue;
     if (op === 'remove') {
-      if (ref && addedRefs.has(ref)) continue; // shown as ~ with the new line
+      if (ref && addedRefs.has(ref)) continue;
       lines.push(`- ${line}`);
       if (ref) removed.push(ref);
       continue;

@@ -1,5 +1,3 @@
-// Applies the theme before first paint. A classic script, so it runs while the head is parsed; src/ui/theme.ts keeps
-// the same key up to date when the user changes the setting.
 (function () {
   var pref = 'system';
   try {

@@ -1,5 +1,3 @@
-// The panel for runs: the activity block in plain language with its tags, the line under an answer (Copy and its time),
-// Edit and Restart from here as new branches, Retry after an error, and the Settings pages for Agent and Permissions.
 import { DEFAULT_SETTINGS, settingsStorage, siteRulesStorage } from '@src/store/settings';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -37,7 +35,6 @@ defineCheck({
     const report: Record<string, unknown> = {};
     await siteRulesStorage.set({});
     try {
-      // 1. Activity: a write allowed on the card, a navigate the agent wrote, and the run's answer.
       await scriptReplies([
         {
           toolCalls: [
@@ -71,13 +68,11 @@ defineCheck({
       }
       if (!/Address written by the agent/.test(activity))
         throw new Error('navigate not marked as written by the agent');
-      // Under the answer: Copy and its time, and no message info.
       const answered = await read();
       report.answerLine = answered.buttons?.includes('Copy') && /\bnow\b|minute/.test(answered.transcript);
       if (!report.answerLine || /tokens ·/.test(answered.transcript))
         throw new Error(`answer line:\n${answered.transcript}`);
 
-      // 2. Restart from here: the same question answered again, as a new branch.
       await scriptReplies([{ text: 'A restarted answer.' }]);
       await panel(id, 'click', { label: 'Restart from here' });
       const restarted = await waitForText(id, 'A restarted answer.');
@@ -88,7 +83,6 @@ defineCheck({
         'done 2',
       );
 
-      // 3. Edit: the question changed; the answer follows the edited text.
       await scriptReplies([{ text: 'Answer to the edited question.' }]);
       await panel(id, 'click', { label: 'Edit' });
       await sleep(100);
@@ -103,7 +97,6 @@ defineCheck({
         'done 3',
       );
 
-      // 4. Retry after an error.
       await scriptReplies([{ status: 400, error: 'Bad request from the fixture' }, { text: 'Worked on retry.' }]);
       await panel(id, 'type-send', { text: 'Try this' });
       await until(
@@ -116,7 +109,6 @@ defineCheck({
       report.retried = true;
       report.panelImage = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
 
-      // 5. Settings → General: the keyboard shortcut and the turn cap. Settings → Permissions: a site added by hand.
       const before = await settingsStorage.get();
       const opts = await chrome.tabs.create({ url: chrome.runtime.getURL('/options.html#general'), active: true });
       await waitForLoad(opts.id!);

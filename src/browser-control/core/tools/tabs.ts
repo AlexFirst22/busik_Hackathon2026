@@ -1,4 +1,3 @@
-// The `tabs` tool: the session's tabs. `open` and `close` are in navigate.ts, with the navigation policy.
 import { LayerError } from '../../protocol/errors';
 import type { TabsArgs } from '../../protocol/schemas';
 import type { TabInfo, TabsData } from '../../protocol/results';
@@ -19,7 +18,6 @@ export async function sessionTabs(ctx: ToolContext): Promise<TabsData> {
   return { tabs, activeTabId: ctx.session.activeTabId };
 }
 
-/** One line per tab, the tool's own, with the page's title and address quoted. */
 function render(data: TabsData): string[] {
   return data.tabs.map(
     t => `${t.active ? '*' : ' '} tab ${t.tabId} · ${quote(t.title || '(untitled)')} · ${quote(t.url)}`,
@@ -33,8 +31,6 @@ export async function tabs(ctx: ToolContext, args: TabsArgs): Promise<ToolOutcom
     case 'select': {
       if (args.tabId === undefined) throw new LayerError('INVALID_ARGUMENT', 'tabs select needs tabId');
       ctx.session.setActive(args.tabId);
-      // The session's current tab changes; whether it also becomes the visible tab is the host's decision, and the
-      // window is never focused.
       if (await ctx.session.shouldReveal(args.tabId)) await ctx.controller.host.tabs.activate(args.tabId);
       break;
     }

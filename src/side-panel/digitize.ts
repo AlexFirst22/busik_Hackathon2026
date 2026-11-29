@@ -1,6 +1,3 @@
-// Reading a document's photo into fields. One function does it, `digitize`; by default a model that sees images reads
-// the photo and answers with one tool call. A program of its own (an OCR service) can take its place with
-// `setDigitizer`, and the wallet's form stays the same: the user checks every field before anything is kept.
 import { createModel, resolveProfile, streamTurn } from '@src/llm';
 import type { ProviderConfig } from '@src/store/settings';
 import { learnt } from '@src/store/settings';
@@ -17,10 +14,8 @@ export interface Digitized {
 }
 
 export interface DigitizeInput {
-  /** The photo, downscaled: base64 without the data: prefix. */
   base64: string;
   mediaType: string;
-  /** The file's name, a hint for the reader. */
   name: string;
 }
 
@@ -28,15 +23,12 @@ export type Digitizer = (input: DigitizeInput, signal?: AbortSignal) => Promise<
 
 let custom: Digitizer | null = null;
 
-/** Puts another reader in place of the model, such as the team's OCR program; null goes back to the model. */
 export function setDigitizer(reader: Digitizer | null): void {
   custom = reader;
 }
 
-/** Why a document cannot be read: no model that sees images is set up. */
 export class NoVisionModel extends Error {}
 
-/** The models that see images, the given one first when it does. */
 export function visionModels(providers: ProviderConfig[], prefer?: ModelRef | null): ModelRef[] {
   const out: ModelRef[] = [];
   for (const provider of providers) {
@@ -92,7 +84,6 @@ const SYSTEM = `You read photos of a migrant's documents (certificates, diplomas
 - Dates in fields as on the document; issued and expires as YYYY-MM-DD.
 - Leave out bank or card numbers and personal identification numbers (rodné číslo).`;
 
-/** Reads the document with the given model. */
 export async function digitizeWithModel(
   input: DigitizeInput,
   model: { provider: ProviderConfig; name: string; apiKey?: string },
@@ -128,7 +119,6 @@ export async function digitizeWithModel(
   return parseReport(call.input);
 }
 
-/** The tool's answer as a document: unknown kinds become `other`, dates YYYY-MM-DD or none. */
 export function parseReport(raw: unknown): Digitized {
   const r = (raw ?? {}) as Record<string, unknown>;
   const kind = (DOC_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as DocKind) : 'other';
@@ -147,10 +137,6 @@ export function parseReport(raw: unknown): Digitized {
   };
 }
 
-/**
- * Reads a document: with the reader set by `setDigitizer`, else with the first model that sees images (the
- * conversation's own model first). Throws NoVisionModel when there is none.
- */
 export async function digitize(
   input: DigitizeInput,
   setup: { providers: ProviderConfig[]; keys: Record<string, string>; prefer?: ModelRef | null },
@@ -163,7 +149,6 @@ export async function digitize(
   return digitizeWithModel(input, { provider, name: ref.model, apiKey: setup.keys[provider.id] }, signal);
 }
 
-/** A picture scaled to fit `max` pixels, as a JPEG: base64 and a data: URL. */
 export async function scaledJpeg(file: Blob, max: number, quality = 0.85): Promise<{ base64: string; url: string }> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));

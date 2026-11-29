@@ -7,7 +7,6 @@ const frames = [
   { frameId: 'child', parentFrameId: 'main', sessionId: 's1', loaderId: 'l2', url: 'http://b.test/', depth: 1 },
 ] as unknown as FrameRecord[];
 
-/** A CDP whose only answers are the owner iframe of the child frame and that iframe's content quad. */
 const cdpWith = (content: number[]) =>
   ({
     tabId: 1,
@@ -19,7 +18,6 @@ const viewport = async () => ({ width: 200, height: 100 });
 
 describe('chainToTop: a point in an out-of-process frame, in the top-level viewport', () => {
   it('adds the iframe’s corner for an untransformed iframe', async () => {
-    // Content box at (50, 30), 200 × 100.
     const steps = await chainToTop(
       cdpWith([50, 30, 250, 30, 250, 130, 50, 130]),
       frames,
@@ -31,7 +29,6 @@ describe('chainToTop: a point in an out-of-process frame, in the top-level viewp
   });
 
   it('scales with a scaled iframe', async () => {
-    // The same iframe drawn at half size.
     const steps = await chainToTop(
       cdpWith([50, 30, 150, 30, 150, 80, 50, 80]),
       frames,
@@ -43,7 +40,6 @@ describe('chainToTop: a point in an out-of-process frame, in the top-level viewp
   });
 
   it('follows a rotated iframe', async () => {
-    // Rotated a quarter turn clockwise about its top-left corner at (300, 30): the child's x axis runs down the page.
     const steps = await chainToTop(
       cdpWith([300, 30, 300, 230, 200, 230, 200, 30]),
       frames,

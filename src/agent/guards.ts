@@ -1,5 +1,3 @@
-// Guards against loops. A nudge is a note on the tool result that caused it; a stop ends the run with one salvage call.
-// Counters belong to the run and are not reset by navigation.
 import type { Result } from '@src/browser-control';
 import type { GuardState } from '@src/store/types';
 import { EMPTY_GUARDS } from '@src/store/types';
@@ -13,7 +11,6 @@ export const ERROR_STOP = 5;
 export interface GuardVerdict {
   nudge?: string;
   stop?: string;
-  /** Which guard stopped the run. */
   guard?: 'errors' | 'no_effect';
 }
 
@@ -24,7 +21,6 @@ function targetKey(args: Record<string, unknown>): string | null {
   return target ? JSON.stringify(target) : null;
 }
 
-/** The signature of a call: tool, arguments (the agent's purpose left out) and what came of it. */
 export function signature(
   tool: string,
   args: Record<string, unknown>,
@@ -49,7 +45,6 @@ export class Guards {
     this.state = structuredClone(state);
   }
 
-  /** Records one call's outcome and says whether to nudge or stop. */
   record(tool: string, args: Record<string, unknown>, result: Result | undefined, isError: boolean): GuardVerdict {
     const s = this.state;
     const sig = signature(tool, args, result, isError);

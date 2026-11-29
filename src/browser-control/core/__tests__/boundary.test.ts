@@ -1,5 +1,3 @@
-// The wrapper corpus: `untrusted`, `quote` and `cutText` over payloads that try to break out of the boundary (cuts
-// say where they cut).
 import { describe, expect, it } from 'vitest';
 import { cutText, defuse, quote, untrusted } from '../text';
 import { siteOf } from '../site';
@@ -55,21 +53,16 @@ describe('the wrapper corpus', () => {
           templateTokens,
           source: { site: 'mail.example.com' },
         });
-        // Sealed by one pair of markers with the session's nonce, the opening one naming the source.
         expect(wrapped.match(new RegExp(`<<<page-content ${NONCE} site=mail\\.example\\.com>>>`, 'g'))).toHaveLength(1);
         expect(wrapped.match(new RegExp(`<<<end-page-content ${NONCE}>>>`, 'g'))).toHaveLength(1);
         expect(wrapped.endsWith(`<<<end-page-content ${NONCE}>>>`)).toBe(true);
         const body = inside(wrapped);
-        // No marker shape, none of the host's labels, and not the nonce.
         expect(body).not.toMatch(/<<<\s*(end-)?page-content/i);
         for (const label of LABELS) expect(body.toLowerCase()).not.toContain(label.toLowerCase());
         expect(body).not.toContain(NONCE);
-        // No invisible characters; joiners stay.
         expect(body).not.toMatch(/[\u{E0000}-\u{E007F}\u202A-\u202E\u2066-\u2069\u200E\u200F\u200B\u2060\uFEFF]/u);
         if (payload.includes('👩‍💻')) expect(body).toContain('👩‍💻');
-        // With the switch on, no template token from the list survives.
         if (templateTokens) for (const token of templateTokens) expect(body).not.toContain(token);
-        // Ordinary text around the payload is unchanged.
         expect(body.trimStart().startsWith('before ')).toBe(true);
         expect(body.trimEnd().endsWith(' after')).toBe(true);
       });
@@ -95,13 +88,11 @@ describe('the wrapper corpus', () => {
       expect(cut.endsWith('… cut; use offset to read on')).toBe(true);
       const opens = cut.includes(`<<<page-content ${NONCE}`);
       const closes = cut.includes(`<<<end-page-content ${NONCE}>>>`);
-      // A boundary is either whole or gone, and nothing but the hint follows its end marker.
       expect(opens).toBe(closes);
       if (closes) {
         const tail = cut.slice(
           cut.indexOf(`<<<end-page-content ${NONCE}>>>`) + `<<<end-page-content ${NONCE}>>>`.length,
         );
-        // Only the tool's own lines (perhaps cut) and the hint: no page content.
         expect(tail).not.toMatch(/xxx|yyy/);
       }
     }

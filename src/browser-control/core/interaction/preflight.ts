@@ -1,5 +1,3 @@
-// Policy layer 2: before dispatch, the probe reports where the target would navigate, and a disallowed destination is
-// URL_NOT_ALLOWED with nothing dispatched. Covers links that open a new tab.
 import { LayerError } from '../../protocol/errors';
 import type { NavigationTarget } from '../../probe';
 import type { ToolContext } from '../controller';
@@ -16,7 +14,6 @@ export async function preflightNavigation(
   const probe = ctx.tab().probe!;
   const nav = await probe.call<NavigationTarget | null>(frame, objectId, 'navigationTarget', mode).catch(() => null);
   if (!nav) return null;
-  // The policy applies to main-frame documents: a link inside a frame that targets its own frame does not.
   if (frame.parentFrameId && !nav.newTab) return nav;
   if (!ctx.controller.allowedFor(ctx.tab().tabId)(nav.url)) {
     const what =
@@ -32,12 +29,6 @@ export async function preflightNavigation(
   return nav;
 }
 
-/**
- * The focused element: the deepest frame whose document has focus, and its active element. The probe follows open
- * shadow roots; closed ones hide their active element from page script, so the controller resolves each closed root
- * through CDP (which can reach it) and asks the probe for the root's active element (the element classified is the
- * element the key goes to, not its shadow host).
- */
 export async function focusedElement(
   ctx: ToolContext,
 ): Promise<{ frame: FrameRecord; objectId: string; backendNodeId: number } | null> {
@@ -53,7 +44,6 @@ export async function focusedElement(
   return null;
 }
 
-/** Descends from a focused shadow host into its shadow roots' active elements, closed roots included. */
 async function throughShadowRoots(
   ctx: ToolContext,
   frame: FrameRecord,
@@ -62,7 +52,6 @@ async function throughShadowRoots(
   const { cdp } = await ctx.attach();
   const probe = ctx.tab().probe!;
   let current = start;
-  // Shadow roots nest; a bound keeps a page from making this loop forever.
   for (let depth = 0; depth < 32; depth++) {
     const { node } = await cdp
       .send<{ node: { shadowRoots?: Array<{ backendNodeId: number; shadowRootType?: string }> } }>(

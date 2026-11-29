@@ -1,5 +1,3 @@
-// Shortcuts in the panel and the settings page: the live list both use, and the editor of Settings → Shortcuts. Only
-// the user writes a shortcut, through this editor; no tool reaches the store.
 import { useEffect, useState } from 'react';
 import { checkShortcut, listShortcuts, onShortcutsChanged, saveShortcut } from '@src/store/shortcuts';
 import type { SavedShortcut, Shortcut } from '@src/store/shortcuts';
@@ -7,7 +5,6 @@ import type { ModelRef, PermissionMode } from '@src/store/types';
 import { Button, Field, Input, Select } from './components';
 import { t } from './i18n';
 
-/** The user's shortcuts, pinned first, kept current across the extension's pages. */
 export function useShortcuts(): SavedShortcut[] {
   const [list, setList] = useState<SavedShortcut[]>([]);
   useEffect(() => {
@@ -67,7 +64,6 @@ export function ShortcutEditor({
         })();
       }}>
       <Field label={t('shortcut.name')} hint={t('shortcut.nameHint', { name: draft.name || 'name' })}>
-        {/* The "/" is drawn before the field and is not part of the name, so a typed or pasted one is dropped. */}
         <div className="flex items-center rounded-lg border border-nb-border bg-nb-bg focus-within:border-nb-accent focus-within:ring-2 focus-within:ring-nb-accent/25">
           <span aria-hidden className="select-none pl-2.5 font-mono text-sm text-nb-muted">
             /

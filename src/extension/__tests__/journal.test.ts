@@ -32,7 +32,6 @@ describe('Journal', () => {
     expect(updates).toHaveLength(1);
     expect(updates[0]).toMatchObject({ text: 'Hello' });
     expect(journal.streaming('c')).toEqual({ id: 'm', text: 'Hello' });
-    // Updates are not kept for replay; the streaming text is sent whole instead.
     expect(journal.since('c', 0)!.map(e => e.type)).toEqual(['message_start']);
   });
 

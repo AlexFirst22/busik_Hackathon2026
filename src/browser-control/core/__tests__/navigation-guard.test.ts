@@ -108,7 +108,6 @@ describe('NavigationGuard', () => {
 });
 
 describe('NavigationGuard: files the tab receives', () => {
-  /** A tab whose Fetch answers a body for getResponseBody and records what was sent. */
   function fileTab() {
     const tab = fakeTab();
     const send = tab.attachment.cdp.send.bind(tab.attachment.cdp);
@@ -140,7 +139,6 @@ describe('NavigationGuard: files the tab receives', () => {
     const tab = fileTab();
     const files: unknown[] = [];
     new NavigationGuard(tab.attachment, denyCross, () => false, { wanted: () => true, caught: f => files.push(f) });
-    // A response-stage pause of the PDF a report page frames.
     {
       const paused = {
         requestId: 'r1',
@@ -160,7 +158,7 @@ describe('NavigationGuard: files the tab receives', () => {
         name: 'report8204.PDF',
         mimeType: 'application/pdf',
         base64: 'JVBERi0xLjQ=',
-        bytes: 9,
+        bytes: 8,
         attachment: false,
       },
     ]);

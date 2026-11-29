@@ -1,6 +1,3 @@
-// The chat, end to end: the panel page (opened in a tab, since a side panel needs a user gesture) talks to the worker
-// over the panel protocol, the worker calls the fixture server's fake OpenAI-compatible model through the real provider
-// path, and the conversation survives the panel closing, also mid-reply.
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 
@@ -14,7 +11,6 @@ export const FIXTURE_PROVIDER = {
   models: [{ name: 'fixture-model', overrides: { contextWindow: 32768 } }],
 };
 
-/** The fixture model as the default, and Ask as the default mode, which a check that chose Auto may have left. */
 export async function seedFixtureModel(): Promise<void> {
   await fetch(`${FIXTURES}/__llm/reset`, { method: 'POST' });
   const stored = (await chrome.storage.local.get('nb.settings'))['nb.settings'] ?? {};
@@ -36,12 +32,10 @@ interface PanelRead {
   body: string;
   dialog: string;
   input: string;
-  /** Whether the message box is disabled (no model). */
   inputDisabled?: boolean | null;
   activityImages?: number;
   chipImages?: number;
   buttons?: string[];
-  /** The labels of the icon buttons that are disabled. */
   disabled?: string[];
 }
 
@@ -56,7 +50,6 @@ export async function openPanelTab(): Promise<chrome.tabs.Tab> {
   return tab;
 }
 
-/** Closes the panel document and opens it again on the same tab, so the tab keeps its binding. */
 export async function reopenPanel(tabId: number): Promise<void> {
   await chrome.tabs.update(tabId, { url: 'about:blank' });
   await waitForLoad(tabId);
@@ -92,7 +85,6 @@ defineCheck({
       await reopenPanel(tab.id!);
       const reopened = await waitForText(tab.id!, 'You said: Hello there');
 
-      // Closed while the reply streams: the run carries on in the worker.
       await scriptReplies([{ text: 'A slow answer that arrives while the panel is closed.', delayMs: 1500 }]);
       await panel(tab.id!, 'type-send', { text: 'Second question' });
       await sleep(300);

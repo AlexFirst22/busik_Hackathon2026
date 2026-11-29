@@ -1,16 +1,11 @@
-// FrameTopology: the only code that reads Puppeteer's frame objects.
-// Frame, parent and session IDs come from Puppeteer's frame manager. The loader ID comes from Page.getFrameTree
-// on the frame's session, because Puppeteer's own is empty for documents that committed before it attached.
 import type { CdpPort, FrameEvent, FrameRecord, SessionId, TopologyPort } from '../core/ports';
 import { normalizeSessionId, sendRaw } from './cdp-session';
 import type { Frame, Page, PageEvent } from './puppeteer';
 
-// PageEvent is a const enum, which isolated modules cannot read at runtime; its values are these strings.
 const FRAME_ATTACHED = 'frameattached' as PageEvent.FrameAttached;
 const FRAME_NAVIGATED = 'framenavigated' as PageEvent.FrameNavigated;
 const FRAME_DETACHED = 'framedetached' as PageEvent.FrameDetached;
 
-/** The internal accessors relied on. A Puppeteer upgrade that changes them must fail loudly. */
 interface CdpFrameInternals {
   _id: string;
   _parentId?: string;
@@ -69,7 +64,6 @@ export class PuppeteerFrameTopology implements TopologyPort {
     return frameId(this.page.mainFrame());
   }
 
-  /** Frames from Puppeteer, in tree order, without loader IDs. */
   structure(): Array<Omit<FrameRecord, 'loaderId' | 'adFrame'>> {
     const out: Array<Omit<FrameRecord, 'loaderId' | 'adFrame'>> = [];
     const walk = (frame: Frame, parentFrameId: string | undefined, depth: number) => {
@@ -133,7 +127,6 @@ export class PuppeteerFrameTopology implements TopologyPort {
   }
 }
 
-/** Helpers from the first connection tests, kept for the test panel's Session tab and the timing checks. */
 export interface FrameInfo {
   frameId: string;
   parentFrameId: string | undefined;

@@ -1,5 +1,3 @@
-// done(success) in the product needs proof from the page: evidence that is really there, a finished plan, no failed
-// action left unchecked, and a page that is not an error page. Two refusals in a row end the run as partial.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -7,7 +5,7 @@ import { ScriptedModel, resolveProfile } from '@src/llm';
 import type { ScriptedReply } from '@src/llm';
 import { appendEntry, createConversation } from '@src/store/conversations';
 import { closeDb } from '@src/store/db';
-import { AgentLoop } from '../loop';
+import { AgentLoop, withoutTypedValues } from '../loop';
 import { evidenceFound, looksLikeError } from '../evidence';
 import { toolsForRun } from '../tools';
 import { FakeHost, FakeLayer, ok } from '../testing/fake-layer';
@@ -120,7 +118,6 @@ describe('evidence helpers', () => {
   it('finds evidence of several lines, each on the same page, with the outline’s words between them', () => {
     const outline = 'heading "Voľné termíny – Bratislava"\ntext "3. 12. 2026 o 9:00"\ntext "5. 12. 2026 o 13:30"';
     expect(evidenceFound('Voľné termíny – Bratislava\n3. 12. 2026 o 9:00\n5. 12. 2026 o 13:30', [outline])).toBe(true);
-    // A line that is not on the page fails the whole evidence.
     expect(evidenceFound('Voľné termíny – Bratislava\n7. 12. 2026 o 8:00', [outline])).toBe(false);
   });
 
@@ -144,5 +141,13 @@ describe('evidence helpers', () => {
     expect(looksLikeError('Izba 500, Bratislava')).toBe(false);
     expect(looksLikeError('Типичные ошибки при подаче')).toBe(false);
     expect(looksLikeError('Chýba vám doklad?')).toBe(false);
+  });
+});
+
+describe('typed values are not evidence', () => {
+  it('drops the read-back of a value the agent typed', () => {
+    const text = 'set [a3] · effect: changed · postcondition met: read back «Application submitted»';
+    expect(withoutTypedValues('set', text)).not.toContain('Application submitted');
+    expect(withoutTypedValues('read', text)).toBe(text);
   });
 });

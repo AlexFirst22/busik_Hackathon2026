@@ -35,7 +35,6 @@ describe('isUrlAllowed (Byrokrat rules)', () => {
     expect(isUrlAllowed('https://evil.test./x', [], ['evil.test'])).toBe(false);
     expect(isUrlAllowed('https://a.evil.test./x', [], ['evil.test'])).toBe(false);
     expect(isUrlAllowed('https://good.test./a', ['good.test'], [])).toBe(true);
-    // The same for an entry the user wrote with the dot.
     const dotted = normalizePolicy({ allow: [], deny: ['https://evil.test./'] });
     expect(dotted.deny).toEqual(['evil.test']);
     expect(isUrlAllowed('https://evil.test./checkout', dotted.allow, dotted.deny)).toBe(false);
@@ -50,7 +49,6 @@ describe('isUrlAllowed (Byrokrat rules)', () => {
 
   it('matches exact URLs before domains', () => {
     expect(isUrlAllowed('https://good.test/blocked', ['good.test'], ['good.test/blocked'])).toBe(false);
-    // An exact URL entry is checked before domain entries, so it wins over a domain deny.
     expect(isUrlAllowed('https://bad.test/ok', ['bad.test/ok'], ['bad.test'])).toBe(true);
   });
 

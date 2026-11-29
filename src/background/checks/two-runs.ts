@@ -1,5 +1,3 @@
-// Two runs act at once in one window: two conversations, each with its panel and its own page in the same window, click
-// on their pages while both runs are working.
 import { activeBranch, listConversations } from '@src/store/conversations';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -16,10 +14,7 @@ defineCheck({
   description: 'Two conversations click on their own pages in one window while both runs work.',
   async run() {
     await seedFixtureModel();
-    // The fixture is an OpenAI-compatible endpoint, which has no limit on requests at once.
     await chrome.storage.local.set({ 'nb.providers': [FIXTURE_PROVIDER] });
-    // The fake model serves replies in order to whichever run asks; the delayed first two keep both runs working at
-    // once, and every reply fits either run.
     await scriptReplies([{ ...click, delayMs: 1200 }, { ...click, delayMs: 1200 }, look, look, done, done]);
     const window = (await chrome.windows.getCurrent()).id!;
     const pages = await Promise.all(
@@ -64,7 +59,6 @@ defineCheck({
         report[c.title] = { status: c.status, clicks: clicks.length, clickAtMs: intents };
       }
       const rows = conversations.map(c => report[c.title] as { status: string; clicks: number; clickAtMs: number[] });
-      // Both clicks were dispatched within one reply's delay of each other: the runs were working at the same time.
       const times = rows.flatMap(r => r.clickAtMs);
       const overlap = times.length === 2 && Math.abs(times[0] - times[1]) < 1000;
       report.oneWindow = windows.size === 1;

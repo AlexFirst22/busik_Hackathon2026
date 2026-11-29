@@ -1,8 +1,3 @@
-// `upload`: files into a file input, from local paths through `DOM.setFileInputFiles` or as bytes the probe turns into
-// `File` objects and sets through a DataTransfer, with input and change dispatched. Without a target it fills the input
-// of the pending file chooser, which the controller intercepts. An upload is a write. The receipt reads back the
-// input's file list: CDP attaches a 0-byte file for a bad path, and the read-back says whether the files are there, not
-// whether the site accepted them.
 import { LayerError } from '../../protocol/errors';
 import type { UploadArgs } from '../../protocol/schemas';
 import type { ActionReceipt } from '../../protocol/results';
@@ -18,15 +13,12 @@ import { quote } from '../text';
 import { sensitivity } from './act';
 import { withPageState } from './navigate';
 
-/** Base64 goes to the page in pieces: one CDP message per piece keeps a 25 MB file within message limits. */
 const CHUNK = 4 * 1024 * 1024;
 
 interface Input {
   frame: FrameRecord;
   objectId: string;
-  /** For the receipt and the card. */
   description: string;
-  /** The ref, when the input was named by one. */
   ref?: string;
   resolved?: ResolvedTarget;
 }
@@ -43,7 +35,6 @@ function describeFiles(files: FileInfo[]): string {
   return files.map(f => `${quote(f.name, 120)} (${sizeOf(f.size)})`).join(', ');
 }
 
-/** The input of the pending file chooser, resolved in the probe's world. */
 async function chooserInput(ctx: ToolContext): Promise<Input> {
   const chooser = ctx.tab().fileChooser;
   if (!chooser) {
@@ -73,7 +64,6 @@ export async function upload(ctx: ToolContext, args: UploadArgs): Promise<ToolOu
     throw new LayerError('CAPABILITY_DISABLED', 'This session does not take files as bytes.');
   }
   const tab = ctx.tab();
-  // Only a file chooser may be pending: it is what `upload` resolves.
   const blocking = tab.pending.find(m => m.kind !== 'file-chooser');
   if (blocking) throw new LayerError('MODAL_PENDING', `A ${blocking.kind} is open on this tab: ${blocking.detail}`);
   const count = (args.paths ?? args.attachments ?? []).length;
@@ -127,7 +117,6 @@ export async function upload(ctx: ToolContext, args: UploadArgs): Promise<ToolOu
       intent: args.intent,
       category: 'upload',
     });
-    // The page may have closed its chooser while the user was asked.
     if (gate.prompted && !tab.fileChooser)
       throw new LayerError('TARGET_CHANGED', 'The file chooser closed before the upload.');
   }
@@ -164,12 +153,10 @@ export async function upload(ctx: ToolContext, args: UploadArgs): Promise<ToolOu
       tab.actionSeq++;
       return {};
     });
-    // The chooser is answered.
     if (!args.target) {
       tab.fileChooser = null;
       tab.pending = tab.pending.filter(m => m.kind !== 'file-chooser');
     }
-    // Read back after settle: a change handler may clear or replace the files.
     const held = await probe.call<FileInfo[]>(input.frame, input.objectId, 'fileList').catch(() => null);
     const wanted = args.attachments
       ? args.attachments.map(a => ({ name: a.name, size: Math.floor((a.base64.replace(/=+$/, '').length * 3) / 4) }))

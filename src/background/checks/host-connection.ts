@@ -1,5 +1,3 @@
-// The host connection. Per-command timeouts, event fan-out keyed by (tab, session), detach handling, restricted pages,
-// and FrameTopology loader IDs.
 import { CdpTimeoutError, LayerError } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { attach } from '../spike-session';
@@ -22,7 +20,6 @@ defineCheck({
       assert(frames[0].sessionId === undefined, 'the main frame is on the root session');
       results.frames = frames.map(f => ({ url: f.url, loaderId: f.loaderId, session: f.sessionId ?? 'root' }));
 
-      // Timeout: a promise that never settles.
       const start = performance.now();
       const timeout = await a.cdp
         .send(undefined, 'Runtime.evaluate', { expression: 'new Promise(() => {})', awaitPromise: true }, 300)
@@ -33,7 +30,6 @@ defineCheck({
       assert(timeout === 'timeout', `expected a timeout, got ${timeout}`);
       results.timeoutMs = Math.round(performance.now() - start);
 
-      // Fan-out: a console message in the grandchild reaches its session's subscriber and the tab-wide one only.
       const grandchild = frames.find(f => f.depth === 2)!;
       const child = frames.find(f => f.depth === 1)!;
       const seen: string[] = [];
@@ -52,7 +48,6 @@ defineCheck({
       assert(seen.includes('any:grandchild'), 'tab-wide subscriber sees the event with its session');
       results.fanOut = seen;
 
-      // Detach: close the tab while a command is pending.
       const pending = a.cdp.send(
         undefined,
         'Runtime.evaluate',
@@ -74,7 +69,6 @@ defineCheck({
       assert(after === 'DEBUGGER_DETACHED', `command after detach: ${after}`);
     });
 
-    // Close: the layer detaches once, so nothing is left for Chrome to refuse as an unhandled rejection.
     await withTab(`${FIXTURE_ORIGIN}/frames-nested.html`, async tab => {
       const refused: string[] = [];
       const onRejection = (event: PromiseRejectionEvent) => refused.push(String(event.reason));

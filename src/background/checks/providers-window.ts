@@ -1,6 +1,3 @@
-// Settings → Providers: the default model's context window. The field reads "Auto" with the window the model runs at;
-// a number typed and submitted is stored on the model's entry and stays there when another model becomes the default;
-// a number out of range is not stored and the field says so; an emptied field returns to Auto.
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 

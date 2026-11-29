@@ -1,6 +1,3 @@
-// Keyboard, accessibility and the last settings. The panel's keys (Ctrl/Cmd+/, Ctrl/Cmd+Shift+P with the one-time Auto
-// notice, Esc), the live status region, reflow at 200% zoom in a narrow window for the panel and the settings page, the
-// reduced-motion rule, Settings → About, and deleting everything through the worker.
 import { listConversations } from '@src/store/conversations';
 import { listShortcuts, saveShortcut } from '@src/store/shortcuts';
 import { DEFAULT_SETTINGS } from '@src/store/settings';
@@ -45,14 +42,12 @@ defineCheck({
     const fixture = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/c-text.html`, active: false });
     await waitForLoad(fixture.id!);
     const id = fixture.id!;
-    // A narrow window, as a side panel is, at 200% zoom.
     const win = (await chrome.windows.create({
       url: chrome.runtime.getURL(`/sidepanel.html#tab=${id}`),
       width: 420,
       height: 800,
       focused: true,
     }))!;
-    // Headless Chrome may open the window at its default size; ask again.
     await chrome.windows.update(win.id!, { width: 420, height: 800 });
     const view = win.tabs![0];
     await waitForLoad(view.id!);
@@ -65,7 +60,6 @@ defineCheck({
       await statusIs(id, 'Done');
       const live = (await panelLayout(id)).live;
 
-      // Ctrl+Shift+P: Auto, with its notice once, then back to Ask; each choice is the default for new conversations.
       await key(id, { key: 'P', ctrl: true, shift: true });
       await sleep(300);
       const toAuto = await panelLayout(id);
@@ -79,14 +73,12 @@ defineCheck({
       const backToAsk = (await panelLayout(id)).mode;
       const askIsDefault = (await settingsNow())?.defaultMode === 'ask';
 
-      // Esc stops a run.
       await scriptReplies([{ text: 'too late', delayMs: 5000 }]);
       await panel(id, 'type-send', { text: 'Take your time.' });
       const started = await statusIs(id, 'Working', 4000);
       await key(id, { key: 'Escape' });
       const stopped = await statusIs(id, 'Stopped');
 
-      // Headless windows are at least 500 pixels wide: 250% gives the 200 CSS pixels of a 400-pixel panel at 200%.
       await chrome.tabs.setZoom(view.id!, 2.5);
       await sleep(500);
       const panelZoomed = await panelLayout(id);
@@ -100,7 +92,6 @@ defineCheck({
       const optionsImage = await chrome.tabs.captureVisibleTab(win.id!, { format: 'png' });
       await chrome.tabs.setZoom(view.id!, 1);
 
-      // Everything from Settings → Data.
       await saveShortcut({ name: 'to-be-deleted', description: '', text: 'x' });
       await chrome.tabs.update(view.id!, { url: chrome.runtime.getURL('/options.html#data') });
       await waitForLoad(view.id!);
@@ -136,7 +127,6 @@ defineCheck({
         deletedAll:
           afterAll.conversations === 0 &&
           afterAll.shortcuts === 0 &&
-          // Every setting is back to its default.
           (Object.keys(DEFAULT_SETTINGS) as Array<keyof typeof DEFAULT_SETTINGS>).every(
             k => JSON.stringify(afterAll.settings?.[k]) === JSON.stringify(DEFAULT_SETTINGS[k]),
           ) &&

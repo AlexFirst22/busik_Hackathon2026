@@ -1,6 +1,3 @@
-// Scenarios for a wait on a tab the user unshares and for the deadline of a navigation. Each reproduces a reported
-// case in Chrome and checks it is closed; the unit tests in controller.test.ts cover the same two cases with mocked
-// attachments.
 import type { Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineScenario, outcome } from './registry';
@@ -8,10 +5,8 @@ import { defineScenario, outcome } from './registry';
 const PAGE = `${FIXTURE_ORIGIN}/d-wait-and-navigate-deadlines.html`;
 const err = (r: Result | 'pending') => (r === 'pending' ? 'still running' : r.ok ? 'ok' : `${r.error?.code}`);
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-/** The call's result, or 'pending' when it has not finished within `ms`. */
 const within = (call: Promise<Result>, ms: number) => Promise.race([call, sleep(ms).then(() => 'pending' as const)]);
 
-/** Whether a debugger (this extension's) is attached to the tab. */
 async function debuggerAttached(tabId: number): Promise<boolean> {
   const targets = await chrome.debugger.getTargets();
   return targets.some(t => t.tabId === tabId && t.attached);

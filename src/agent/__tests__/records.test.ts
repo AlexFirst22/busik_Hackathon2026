@@ -46,7 +46,6 @@ describe('run records', () => {
     expect(noteEntry.type === 'message' && noteEntry.appOwned).toEqual({ kind: 'notice' });
     const headerEntry = branch[7];
     expect(headerEntry.type === 'message' && headerEntry.appOwned).toEqual({ kind: 'header' });
-    // On the wire the note is a part of its own, opened by its label.
     const wire = toModelMessages(branch, { vision: false });
     const last = wire.at(-1)!.content as Array<{ text: string }>;
     expect(last[0].text).toBe(note('the user acted on tab 12; observe before acting'));

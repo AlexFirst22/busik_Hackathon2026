@@ -3,7 +3,6 @@ import { Controller } from '../controller';
 import { LayerError } from '../../protocol/errors';
 import type { CdpPort, TabAttachment, TabHost } from '../ports';
 
-/** An attachment whose CDP answers every command with an empty result; `close` is observed. */
 function fakeAttachment(tabId: number): TabAttachment & { close: ReturnType<typeof vi.fn> } {
   return {
     tabId,
@@ -44,7 +43,6 @@ describe('release while attaching (an unshared tab is left detached)', () => {
     pending.resolve(attachment);
     await expect(attaching).rejects.toMatchObject({ code: 'DEBUGGER_DETACHED' });
     expect(attachment.close).toHaveBeenCalledTimes(1);
-    // The released tab's state holds nothing: a new share attaches afresh.
     expect(controller.tabState(7).attachment).toBeNull();
   });
 
@@ -62,7 +60,6 @@ describe('release while attaching (an unshared tab is left detached)', () => {
 });
 
 describe('navigate from a page the debugger cannot attach to', () => {
-  /** A tab on chrome://extensions; `lands` is where a load through chrome.tabs ends, after any redirects. */
   async function restricted(lands?: string) {
     const calls: string[] = [];
     const attachment = fakeAttachment(9);
@@ -146,7 +143,6 @@ describe('navigate removes its readiness listener', () => {
     for (let i = 0; i < 3; i++) {
       const result = await session.call('navigate', { url: 'http://unresolvable.test/', tabId: 9 });
       expect(result.ok).toBe(false);
-      // A failure in the network is not a fault of the layer.
       expect(result.error).toMatchObject({ code: 'NAVIGATION_FAILED', delivered: 'unknown' });
       expect(result.error?.message).toContain('net::ERR_NAME_NOT_RESOLVED');
     }
@@ -192,7 +188,6 @@ describe('a ref of a tab the session no longer holds', () => {
     ] as const) {
       codes.push((await session.call(tool, args)).error?.code);
     }
-    // One attachment, made while the tab was shared, and closed when it was unshared; none since.
     expect(attacher.attach).toHaveBeenCalledTimes(1);
     expect(opened.every(a => a.close.mock.calls.length === 1)).toBe(true);
     expect(controller.tabState(11).attachment).toBeNull();
@@ -220,13 +215,11 @@ describe('a call in progress when its tab is unshared', () => {
     });
     const session = controller.createSession();
     session.shareTab(12);
-    // The URL never matches: the wait polls until its budget runs out, or until it fails.
     const waiting = session.call('wait', { url: '/done', timeoutMs: 800 });
     await vi.waitFor(() => expect(opened).toHaveLength(1));
     await new Promise(resolve => setTimeout(resolve, 20));
     await session.unshareTab(12);
     const result = await waiting;
-    // One attachment, made while the tab was shared, and closed when it was unshared; none since.
     expect(attacher.attach).toHaveBeenCalledTimes(1);
     expect(opened.every(a => a.close.mock.calls.length === 1)).toBe(true);
     expect(result.error?.code).toBe('TAB_NOT_IN_SESSION');
@@ -287,7 +280,6 @@ describe('a cancelled wait ends at once', () => {
     };
     let start = performance.now();
     const polling = session.call('wait', { url: '/done', timeoutMs: 5_000 }, { signal: cancelSoon() });
-    // Queued behind the polling wait on the tab's lock.
     const next = session.call('wait', { url: '/start', timeoutMs: 1_000 });
     const [polled, after] = await Promise.all([polling, next]);
     expect(polled.error).toMatchObject({ code: 'CANCELLED', delivered: false });
@@ -303,7 +295,6 @@ describe('a cancelled wait ends at once', () => {
 describe('tabs close releases the tab', () => {
   it('detaches a tab the session closed, also when the tab stays open', async () => {
     const attachment = fakeAttachment(21);
-    // The page asked "Leave site?" and the user stayed: the close call returns and the tab is still there.
     const close = vi.fn(async () => undefined);
     const controller = await Controller.create({
       attacher: { attach: vi.fn(async () => attachment) },

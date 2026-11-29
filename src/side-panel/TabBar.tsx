@@ -1,5 +1,3 @@
-// The conversation's tabs above the composer, and the @ picker that shares one. Titles are text nodes; a tab chip's ×
-// unshares the tab, which stays open.
 import { useEffect, useState } from 'react';
 import type { ScopeTab } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
@@ -35,7 +33,6 @@ export function TabBar({ tabs, onUnshare }: { tabs: ScopeTab[]; onUnshare: (tabI
   );
 }
 
-/** The @ picker: the tabs of this window, filtered by what follows the @. */
 export function TabPicker({
   query,
   exclude,

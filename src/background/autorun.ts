@@ -1,6 +1,3 @@
-// Unattended runs for development: a build made with WXT_AUTORUN_URL set asks the fixture server for checks
-// to run at start and posts the reports back. Normal builds leave the variable unset and skip this entirely.
-// Chrome is started as a plain process by fixtures/autorun.mjs; nothing connects to it over CDP.
 import type { CheckReport } from './messages';
 import { runCheck } from './checks/registry';
 

@@ -1,5 +1,3 @@
-// Settings → General: the default mode and the turn cap, the interface and answer languages, the theme and the page
-// border, and the keyboard shortcut that opens the panel.
 import { useEffect, useState } from 'react';
 import { DEFAULT_SETTINGS, settingsStorage } from '@src/store/settings';
 import type { Theme, UiLanguage } from '@src/store/settings';
@@ -12,10 +10,6 @@ import { LANGUAGE_NAMES, RESPONSE_LANGUAGES } from '@src/ui/language';
 import { ModeMenu } from '@src/ui/mode-menu';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 
-/**
- * The `open-panel` command's key. Chrome keeps it on its own page (chrome://extensions/shortcuts), so it is read again
- * when this page gets the focus back.
- */
 function KeyboardShortcut() {
   const [shortcut, setShortcut] = useState<string | null>(null);
   useEffect(() => {
@@ -55,7 +49,6 @@ function KeyboardShortcut() {
   );
 }
 
-/** The mode new conversations start in; the composer changes it per conversation. */
 function ModeSelect() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
   return (
@@ -73,7 +66,6 @@ function ModeSelect() {
   );
 }
 
-/** The interface language, the browser's by default. */
 export function UiLanguageRow() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
   return (

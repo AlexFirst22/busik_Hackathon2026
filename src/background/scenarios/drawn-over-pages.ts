@@ -1,6 +1,3 @@
-// Scenarios for an element the extension draws over a page while a run works on it: fixed over the whole viewport,
-// with pointer-events none, aria-hidden and a closed shadow root. The layer must not see it: not in the outline, not
-// in the hit test, and not in the effect evidence, even while it fades in and out.
 import type { Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate } from '../checks/helpers';
@@ -10,7 +7,6 @@ import { refOf } from './set-c';
 
 const PAGE = `${FIXTURE_ORIGIN}/d-overlay.html`;
 
-/** The outline's lines without refs, so two snapshots of the same page compare equal. */
 const outline = (r: Result) => (r.page?.snapshot ?? '').replace(/\[\w+\]/g, '[]');
 
 async function openWithOverlay(ctx: ScenarioContext): Promise<number> {

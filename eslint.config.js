@@ -39,8 +39,6 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', { caughtErrors: 'none', argsIgnorePattern: '^_' }],
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
-      // The layer's import rule: the layer imports nothing from outside its folder,
-      // and other code reaches the layer only through src/browser-control/index.ts.
       'import/no-restricted-paths': [
         'error',
         {
@@ -57,7 +55,6 @@ export default [
               except: ['./index.ts'],
               message: 'Import the browser control layer only through src/browser-control/index.ts.',
             },
-            // The extension's import rules.
             {
               target: ['./src/side-panel', './src/options', './src/ui'],
               from: ['./src/agent', './src/extension', './src/background'],
@@ -79,7 +76,6 @@ export default [
     },
   },
   {
-    // The agent and the LLM gateway never touch Chrome's APIs directly.
     files: ['src/agent/**/*.{ts,tsx}', 'src/llm/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-globals': [
@@ -89,7 +85,6 @@ export default [
     },
   },
   {
-    // Alias imports are not resolved by the path rule above, so they are restricted by pattern too.
     files: ['src/browser-control/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
@@ -105,7 +100,6 @@ export default [
       ],
     },
   },
-  // Alias imports by pattern: the layer only through its index, and the extension's import rules.
   ...[
     { files: ['src/**/*.{ts,tsx}', 'entrypoints/**/*.{ts,tsx}'], banned: [] },
     {

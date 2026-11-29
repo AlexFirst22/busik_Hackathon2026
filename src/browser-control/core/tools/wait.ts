@@ -1,4 +1,3 @@
-// `wait`: for text to appear or go, a URL, an element state, or a fixed time. Read-only.
 import { isLayerError, LayerError } from '../../protocol/errors';
 import type { WaitArgs } from '../../protocol/schemas';
 import type { ProbeState } from '../../probe';
@@ -10,10 +9,8 @@ import { quote } from '../text';
 
 const POLL_MS = 100;
 const DEFAULT_TIMEOUT_MS = 5_000;
-/** A target that cannot be resolved is not in the page: the page has not rendered it yet, or has removed it. */
 const ABSENT = new Set(['NO_MATCH', 'NODE_DETACHED', 'STALE_DOCUMENT', 'FRAME_DETACHED']);
 
-/** Resolves after `ms`, or as soon as the call is cancelled: a cancelled wait lets go of the tab at once. */
 function pause(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise(resolve => {
     if (signal?.aborted) return resolve();
@@ -27,7 +24,6 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** Checks every condition once; returns the unmet ones with what was seen. */
 async function unmet(ctx: ToolContext, args: WaitArgs): Promise<string[]> {
   const out: string[] = [];
   const attachment = await ctx.attach();
@@ -48,7 +44,6 @@ async function unmet(ctx: ToolContext, args: WaitArgs): Promise<string[]> {
     let state: ProbeState | null = null;
     let gone = false;
     try {
-      // A semantic target is looked up in a fresh capture on every poll: the page changes without an action here.
       const target = await resolveTarget(ctx, args.target, { fresh: true });
       try {
         state = await probe.call<ProbeState>(target.frame, target.objectId, 'state');

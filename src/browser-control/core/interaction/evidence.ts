@@ -1,6 +1,3 @@
-// Effect evidence, version 1, and settle, and postconditions.
-// The layer does not judge success: it reports whether the page moved, and where, by comparing a baseline taken
-// just before dispatch with what it sees during the settle window.
 import type { Expectation } from '../../protocol/schemas';
 import type { ActionReceipt } from '../../protocol/results';
 import type { ProbeState, PageFacts } from '../../probe';
@@ -12,19 +9,12 @@ import { isSensitiveState } from '../perception/masking';
 import { dialogDetail, quote } from '../text';
 import { siteOf } from '../site';
 
-/** Settle: poll 100 ms; cap 1.5 s; 500 ms with no evidence and no request. */
 const POLL_MS = 100;
 const CAP_MS = 1_500;
 const NAVIGATION_READY_MS = 5_000;
-/** How long the block is watched after settle when the only evidence is its own mutations. */
 const VOLATILITY_MS = 400;
-/** Weak signals: mutations alone do not say the action did something. */
 const WEAK = / mutations? in /;
 
-/**
- * The page's messages that are new since `before`, as signals: `site error «…»` when its role, class or colour says
- * error, `notice «…»` otherwise. Text already given as an alert or a validation message is not repeated.
- */
 export function noticeSignals(facts: PageFacts | null, before: PageFacts | null): string[] {
   if (!facts?.notices) return [];
   const old = new Set((before?.notices ?? []).map(n => n.text));
@@ -57,12 +47,6 @@ export interface EvidenceResult {
   postcondition?: ActionReceipt['postcondition'];
 }
 
-/**
- * A request's URL as evidence prints it: its path, and its origin when that differs from the page's, without user
- * information, query or fragment, and only the scheme of a URL that is not http or https (a data: URL is its content).
- * A page's background request can carry what was typed into a masked field (a code sent to `/verify` in its query), and
- * the receipt goes to the agent and the audit; that a request was made is the evidence.
- */
 export function requestUrl(url: string, base: string): string {
   try {
     const u = new URL(url);
@@ -81,7 +65,6 @@ export class Evidence {
   #navigation: ActionReceipt['navigation'] | undefined;
   #newTab: ActionReceipt['newTab'] | undefined;
   #dialog: DialogInfo | undefined;
-  /** Downloads the page began during the action: reported, not held. */
   #downloads: Array<{ name: string; url: string }> = [];
   #baseline!: Snapshot;
   #block = '';
@@ -89,10 +72,7 @@ export class Evidence {
   #abandoned = false;
   #factsBefore: PageFacts | null = null;
   #focusBefore: string | null = null;
-  /** The caller masked the value, or the target was a sensitive field at the baseline: it stays masked,
-   *  whatever it becomes (a password field the page turns into a text field). */
   #maskedBefore = false;
-  /** The tab's state when the baseline was taken: its probe goes away when the tab closes or the debugger detaches. */
   #tab!: TabState;
 
   private constructor(
@@ -101,7 +81,6 @@ export class Evidence {
     private readonly masked: boolean,
   ) {}
 
-  /** Takes the baseline and starts listening; call just before dispatch. */
   static async begin(
     ctx: ToolContext,
     target: ResolvedTarget | null,
@@ -164,8 +143,6 @@ export class Evidence {
       this.ctx.controller.host.tabs.onCreated(tab => {
         if (tab.openerTabId === tabId && !this.#newTab) this.#newTab = { tabId: tab.tabId, url: tab.url };
       }),
-      // A page in a background tab opens a tab: Chrome gives it the window's active tab as its opener, so the
-      // navigation target event, which names the real source, is what attributes it.
       this.ctx.controller.host.tabs.onNavigationTarget(event => {
         if (event.sourceTabId === tabId && !this.#newTab) this.#newTab = { tabId: event.tabId, url: event.url };
       }),
@@ -177,7 +154,6 @@ export class Evidence {
     if (request) request.done = true;
   }
 
-  /** A dialog seen by the dispatch race. */
   noteDialog(dialog: DialogInfo | undefined): void {
     if (dialog) this.#dialog ??= dialog;
   }
@@ -216,13 +192,11 @@ export class Evidence {
     if (this.#newTab) signals.push(`new tab ${this.#newTab.tabId}`);
     for (const d of this.#downloads) {
       const from = d.url.startsWith('blob:') || d.url.startsWith('data:') ? 'the page' : siteOf(d.url) || d.url;
-      // Only the start is seen: the browser may still be waiting in its save dialog, or the download may fail.
       signals.push(`download started ${quote(d.name, 120)} from ${quote(from, 120)}; whether it finished is not known`);
     }
     if (this.target) {
       if (now.removed && !base.removed) signals.push('target removed');
       else if (now.state && base.state) {
-        // Masked when the caller said so or when the field is sensitive before or after, whatever the tool.
         const name = this.target.record.print.name;
         const masked = this.#maskedBefore || isSensitiveState(now.state, name);
         if (now.state.value !== base.state.value)
@@ -246,10 +220,6 @@ export class Evidence {
     return signals;
   }
 
-  /**
-   * Polls until a new document commits, a dialog or new tab appears, the expectation is met, the evidence is the
-   * same on two polls with no tracked request in flight, or the cap.
-   */
   async settle(expect?: Expectation): Promise<EvidenceResult> {
     const start = performance.now();
     let previous = '';
@@ -257,7 +227,6 @@ export class Evidence {
     try {
       for (;;) {
         await new Promise(resolve => setTimeout(resolve, POLL_MS));
-        // Cancelled after dispatch: the wait is abandoned, and the receipt still says the input was dispatched.
         if (this.ctx.signal?.aborted) {
           this.#abandoned = true;
           break;
@@ -277,12 +246,9 @@ export class Evidence {
         const inflight = [...this.#requests.values()].some(r => !r.done);
         const elapsed = performance.now() - start;
         if (elapsed >= CAP_MS) break;
-        // With an explicit expectation, settle waits for it up to the cap instead of stopping on quiet evidence.
         if (!expect && !inflight && key === previous) break;
         previous = key;
       }
-      // The page cannot be read: a dialog blocks its renderer (every read would only time out), or the action closed
-      // the tab or the debugger detached. What the listeners saw is the evidence; the target is not read again.
       const lost = !this.#tab.probe;
       if (lost || this.#dialog) {
         const seen = this.#signals(this.#baseline);
@@ -305,7 +271,6 @@ export class Evidence {
           ? { ...this.#baseline, url: this.#navigation.url }
           : await this.#snapshot();
       const signals = this.#signals(now);
-      // Version 2: focus, alert and validation text, top-level layers; strong and weak signals.
       const strong = signals.filter(s => !WEAK.test(s));
       const weak = signals.filter(s => WEAK.test(s));
       if (this.#navigation?.kind !== 'new-document' && !this.#dialog) {
@@ -321,11 +286,9 @@ export class Evidence {
         }
         if (focus && focus !== this.#focusBefore && focus !== 'the target') strong.push(`focus → ${quote(focus, 80)}`);
       } else if (this.#navigation?.kind === 'new-document') {
-        // A form posted to the server answers with a new page: its messages (an error, a refusal) are all new.
         strong.push(...noticeSignals(await this.#topFacts(), null));
       }
       let verdict: EvidenceResult['effect']['verdict'] = strong.length || weak.length ? 'changed' : 'none';
-      // Only weak evidence: watch the block a little longer; a page that keeps changing by itself is not this action.
       if (!strong.length && weak.length && this.target && (await this.#keepsChanging())) {
         verdict = 'unattributable';
         weak.push('the page changes by itself');
@@ -350,7 +313,6 @@ export class Evidence {
     }
   }
 
-  /** The facts of the tab's top document, as it is now (after a navigation, the new one). */
   async #topFacts(): Promise<PageFacts | null> {
     try {
       const frame = (await (await this.ctx.attach()).topology.frames())[0];
@@ -370,7 +332,6 @@ export class Evidence {
       .catch(() => null);
   }
 
-  /** The focused element, described, or null. Focus on the target itself is not evidence (a click focuses it). */
   async #focus(): Promise<string | null> {
     const focused = await focusedElement(this.ctx).catch(() => null);
     if (!focused) return null;
@@ -392,7 +353,6 @@ export class Evidence {
     }
   }
 
-  /** Whether the target's block keeps mutating with nothing more dispatched (a volatility check). */
   async #keepsChanging(): Promise<boolean> {
     const probe = this.ctx.tab().probe!;
     const frame = this.target!.frame;
@@ -402,7 +362,6 @@ export class Evidence {
     return after > before;
   }
 
-  /** After a new document: DOMContentLoaded plus network idle, capped. */
   async #waitReady(start: number): Promise<void> {
     while (!this.#idle && performance.now() - start < NAVIGATION_READY_MS) {
       await new Promise(resolve => setTimeout(resolve, POLL_MS));
@@ -415,7 +374,6 @@ export class Evidence {
   }
 }
 
-/** A postcondition: met, unmet with the live reading (masked for a sensitive field), or not checked. */
 export async function checkExpectation(
   ctx: ToolContext,
   target: ResolvedTarget | null,
@@ -458,10 +416,6 @@ export async function checkExpectation(
   return failures.length ? { status: 'unmet', detail: failures.join('; ') } : { status: 'met' };
 }
 
-/**
- * Runs one dispatch between a baseline and settle, and fills the receipt's evidence fields. A dialog opened by the
- * action becomes a pending modal; a tab opened by it joins the session without becoming active.
- */
 export async function withEvidence<T extends { dialog?: DialogInfo }>(
   ctx: ToolContext,
   target: ResolvedTarget | null,
@@ -484,7 +438,6 @@ export async function withEvidence<T extends { dialog?: DialogInfo }>(
     if (!ctx.tab().pending.some(p => p.kind === 'dialog' && p.detail === detail))
       ctx.tab().pending.push({ kind: 'dialog', detail });
   }
-  // A tab the page opened for a disallowed URL was closed by the controller; it is not part of the result.
   if (result.newTab && !(await ctx.controller.host.tabs.get(result.newTab.tabId))) result.newTab = undefined;
   if (result.newTab) ctx.session.adoptTab(result.newTab.tabId);
   return { outcome, evidence: result };

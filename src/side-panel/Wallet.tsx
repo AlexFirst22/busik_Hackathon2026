@@ -1,6 +1,3 @@
-// The document wallet over the whole panel: "Add a document" reads a photo into fields (digitize.ts), the user checks
-// and corrects every field, and only then it is kept, on this computer. The list shows each document with its validity.
-// Values read from a photo are text nodes only.
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRef, useState } from 'react';
 import type { ProviderConfig } from '@src/store/settings';
@@ -32,7 +29,6 @@ interface Draft {
   thumb?: string;
 }
 
-/** The badge of a validity date: red when past, amber within 30 days, else gray. */
 export function ExpiryBadge({ date }: { date: string }) {
   const today = new Date();
   const urgency = urgencyOf(date, today);
@@ -61,7 +57,6 @@ export function WalletDrawer({
   onOpenChange: (open: boolean) => void;
   providers: ProviderConfig[];
   keys: Record<string, string>;
-  /** The conversation's model, tried first when it sees images. */
   prefer?: ModelRef | null;
 }) {
   const docs = useStorage(walletStorage, NO_DOCS);
@@ -179,7 +174,6 @@ export function WalletDrawer({
   );
 }
 
-/** The form a read document comes back in: every field can be corrected, removed or added before it is kept. */
 function Review({
   draft,
   onChange,

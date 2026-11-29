@@ -1,5 +1,3 @@
-// The OCP booking form: the model typed the day and the year of birth as numbers, the layer refused the whole
-// fill_form, and nothing was filled. The loop now sends them as text.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -11,7 +9,6 @@ import { AgentLoop } from '../loop';
 import { textValues, toolsForRun } from '../tools';
 import { FakeHost, FakeLayer } from '../testing/fake-layer';
 
-/** The layer's own argument check for a tool. */
 const accepts = (tool: string, args: unknown) => TOOL_SPECS.find(s => s.name === tool)!.args.safeParse(args).success;
 
 afterEach(() => {
@@ -19,7 +16,6 @@ afterEach(() => {
   globalThis.indexedDB = new IDBFactory();
 });
 
-/** The fields exactly as DeepSeek sent them on the booking page. */
 const FIELDS = [
   { target: { ref: 'a10' }, value: 'Ivan' },
   { target: { ref: 'a11' }, value: 'Petrenko' },
@@ -43,7 +39,6 @@ describe('typed numbers', () => {
     expect(accepts('fill_form', fill)).toBe(true);
     expect(accepts('set', textValues('set', { target: { ref: 'a14' }, value: 1990 }))).toBe(true);
     expect(accepts('type', textValues('type', { text: 421901234567 }))).toBe(true);
-    // A checkbox's true stays true; another tool's numbers are not touched.
     expect(textValues('set', { target: { ref: 'a19' }, value: true }).value).toBe(true);
     expect(textValues('scroll', { by: { px: 300 } })).toEqual({ by: { px: 300 } });
   });

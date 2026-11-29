@@ -1,10 +1,3 @@
-// The reasoning effort end to end: the panel sends through the worker to the fixture server's fake model, and the
-// recorded requests show what reached the wire. A two-step task at Low sends `reasoning_effort: 'low'` on every turn,
-// each request begins with the one before and ends with a header; an unknown model at None sends nothing; a server that
-// refuses the field gets the same request without it, one notice, nothing stored, and the option again on the next run;
-// a reply that is all reasoning ends the turn with its message; the model picker writes the live pair and the settings;
-// a server that refuses the output limit gets it halved until taken, and the next run sends what was taken; a server
-// that refuses a request for its size and states its limit teaches the window, which the next run starts from.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -32,7 +25,6 @@ async function storedModels(): Promise<StoredModel[]> {
   return providers[0].models;
 }
 
-/** Sets the user's window on the fixture model's entry. */
 async function setFixtureWindow(contextWindow: number): Promise<void> {
   const providers = (await chrome.storage.local.get('nb.providers'))['nb.providers'] as Array<{
     models: StoredModel[];
@@ -50,7 +42,6 @@ async function reset(): Promise<void> {
   await fetch(`${LLM}/reset`, { method: 'POST' });
 }
 
-/** The text of a recorded message, for the header check. */
 function text(message: Recorded['messages'][number] | undefined): string {
   if (!message) return '';
   return typeof message.content === 'string' ? message.content : JSON.stringify(message.content);
@@ -65,7 +56,6 @@ async function until(read: () => Promise<string>, ok: (v: string) => boolean, wh
   throw new Error(`${what}: ${await read()}`);
 }
 
-/** A fixture page with its panel view, the model entry seeded with what a test learnt. */
 async function openPanel(reasoningSupport?: 'optional') {
   await seedFixtureModel();
   const settings = (await chrome.storage.local.get('nb.settings'))['nb.settings'] ?? {};
@@ -116,7 +106,6 @@ defineCheck({
   async run() {
     const report: Record<string, unknown> = {};
 
-    // 1. A two-step task at Low on a model the probe found to reason.
     {
       const p = await openPanel('optional');
       try {
@@ -133,7 +122,6 @@ defineCheck({
         report.endsWithHeader = sent.every(r => text(r.messages.at(-1)).includes('<browser-state>'));
         const key = `nb.live.${await p.conversationId()}`;
         report.keyWritten = (await chrome.storage.session.get(key))[key];
-        // The picker: a model chosen in a conversation is its own and the default.
         await panel(p.id, 'select', { label: 'Model', value: 'fixture:fixture-model-2' });
         await sleep(400);
         const live = (await chrome.storage.session.get(key))[key] as { model: { model: string }; reasoning: string };
@@ -148,7 +136,6 @@ defineCheck({
       }
     }
 
-    // 1b. A new chat holds the pair it made: defaults changed elsewhere before its first message do not reach it.
     {
       const p = await openPanel('optional');
       try {
@@ -165,7 +152,6 @@ defineCheck({
       }
     }
 
-    // 2. An unknown model at None (the pair made from the settings): nothing is sent.
     {
       const p = await openPanel();
       try {
@@ -180,7 +166,6 @@ defineCheck({
       }
     }
 
-    // 3. A server that refuses the field.
     {
       const p = await openPanel('optional');
       try {
@@ -201,7 +186,6 @@ defineCheck({
         const providers = (await chrome.storage.local.get('nb.providers'))['nb.providers'] as Array<{
           models: Array<{ name: string; tested?: { reasons?: boolean; acceptsNone?: boolean } }>;
         }>;
-        // A refused level is not stored.
         const tested = providers[0].models[0].tested;
         report.nothingStored = tested?.reasons === true && tested.acceptsNone === true;
         await reset();
@@ -215,8 +199,6 @@ defineCheck({
       }
     }
 
-    // 3b. A server that takes fewer output tokens than are asked: 8,192 (a quarter of the fixture's 32,768-token window)
-    // and 4,096 refused, 2,048 taken and kept, with no notice; the next run sends 2,048 at once.
     {
       const p = await openPanel();
       try {
@@ -243,10 +225,6 @@ defineCheck({
       }
     }
 
-    // 3c. A server that refuses a request for its size and states its limit, counting the tools and the output limit as
-    // vLLM does. The user's window of 65,536 sends 16,384 output tokens; the limit is set from a first request so that the
-    // conversation fits it with a quarter of it for output. The refusal's limit replaces the user's number and is the
-    // window from then on: the request is sent again at once, and the next run is not refused.
     {
       const p = await openPanel();
       try {
@@ -285,7 +263,6 @@ defineCheck({
       }
     }
 
-    // 4. A reply that is all reasoning.
     {
       const p = await openPanel('optional');
       try {

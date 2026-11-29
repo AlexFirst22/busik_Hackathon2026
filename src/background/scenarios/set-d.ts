@@ -1,4 +1,3 @@
-// Fixture set D: enrichment.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate } from '../checks/helpers';
 import { applyDiff } from '@src/browser-control';
@@ -151,8 +150,6 @@ defineScenario({
   },
 });
 
-// Window and budget.
-
 defineScenario({
   id: 'D-3.2-window-budget',
   set: 'D',
@@ -198,8 +195,6 @@ defineScenario({
   },
 });
 
-// Diffs.
-
 defineScenario({
   id: 'D-3.3-diff',
   set: 'D',
@@ -215,7 +210,6 @@ defineScenario({
     const exact = add.page?.diff ? applyDiff(before, add.page.diff.ops).join('\n') === after.join('\n') : false;
     const added = /\+ .*\[(\w+)\] button "New row action 1"/.exec(add.page?.snapshot ?? '')?.[1];
     const useAdded = added ? await ctx.call('click', { target: { ref: added } }) : undefined;
-    // Removing an element: the diff drops its ref from the known set.
     const removeRef = refOf(snap, /button "Remove me"/);
     const removal = await ctx.call('click', { target: { ref: removeRef }, observe: 'diff' });
     const reuse = await ctx.call('click', { target: { ref: removeRef } });
@@ -236,8 +230,6 @@ defineScenario({
     );
   },
 });
-
-// Record context and effect evidence version 2.
 
 const RECORDS = `${FIXTURE_ORIGIN}/d-records.html`;
 const deleted = (tabId: number) => evaluate<string[]>(tabId, undefined, 'window.deleted');
@@ -321,8 +313,6 @@ defineScenario({
   },
 });
 
-// fill_form.
-
 const FILL = `${FIXTURE_ORIGIN}/d-fill.html`;
 const formValues = (tabId: number) =>
   evaluate<Record<string, string | boolean>>(
@@ -399,8 +389,6 @@ defineScenario({
     );
   },
 });
-
-// Robustness: a page nested far deeper than any real one.
 
 defineScenario({
   id: 'D-deep-nesting',

@@ -1,6 +1,3 @@
-// The page border: while a run works, its page has the border, and no other tab does; it goes when the run is done;
-// the model's screenshot shows the page without it; a new document gets it; a page restored with Back after Stop has
-// none; the Settings switch takes it away and brings it back.
 import { sendRaw } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -9,7 +6,6 @@ import { FIXTURE_PROVIDER, panel, scriptReplies, seedFixtureModel } from './pane
 
 const FIXTURES = 'http://localhost:8787';
 
-/** Whether the tab's page has the border element. */
 async function hasBorder(tabId: number): Promise<boolean> {
   const [result] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -27,7 +23,6 @@ async function until(read: () => Promise<boolean>, want: boolean, ms = 6000): Pr
   return false;
 }
 
-/** Goes back or forward in the tab's history; true when it lands on `page` with the border as wanted. */
 async function go(tabId: number, way: 'back' | 'forward', page: string, border: boolean): Promise<boolean> {
   await chrome.scripting.executeScript({
     target: { tabId },
@@ -40,7 +35,6 @@ async function go(tabId: number, way: 'back' | 'forward', page: string, border: 
   return until(() => hasBorder(tabId), border);
 }
 
-/** How blue the image's left edge is, halfway down: the border is blue and violet over a white page. */
 async function edgeBlue(base64: string): Promise<number> {
   const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -50,7 +44,6 @@ async function edgeBlue(base64: string): Promise<number> {
   return b - r;
 }
 
-/** The last image the fake model received. */
 async function lastImageSent(): Promise<string | null> {
   const requests = JSON.stringify(await (await fetch(`${FIXTURES}/__llm/requests`)).json());
   const all = [...requests.matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g)];
@@ -64,7 +57,6 @@ defineCheck({
     'Shown on the run’s page only while it works, gone from the model’s screenshot, on a new document, not after Back, and following the Settings switch.',
   async run() {
     await seedFixtureModel();
-    // A vision model, so the model's own screenshot is sent to it.
     await chrome.storage.local.set({
       'nb.providers': [
         { ...FIXTURE_PROVIDER, models: [{ name: 'fixture-model', overrides: { contextWindow: 32768, vision: true } }] },
@@ -85,8 +77,6 @@ defineCheck({
     const status = async () => (await panel(id, 'read')).status;
     const report: Record<string, unknown> = {};
     try {
-      // 1. While the run works: the border on its page, none on the other tab; the model's screenshot without it,
-      // while a capture taken at the same time shows it.
       await scriptReplies([
         { toolCalls: [{ name: 'read', input: {} }], delayMs: 2500 },
         { toolCalls: [{ name: 'screenshot', input: {} }] },
@@ -110,7 +100,6 @@ defineCheck({
       report.screenshotWithout = inImage !== null && inImage < 15;
       report.edges = { withBorder, inImage };
 
-      // 2. A new document gets it; after Stop, Back to the earlier page shows none.
       await scriptReplies([
         { toolCalls: [{ name: 'navigate', input: { url: `${FIXTURE_ORIGIN}/c-states.html` } }] },
         { text: 'Waiting.', delayMs: 30_000 },
@@ -120,12 +109,10 @@ defineCheck({
         async () => (await chrome.tabs.get(id)).url!.includes('c-states') && (await hasBorder(id)),
         true,
       );
-      // 3. The Settings switch takes it away and brings it back while the run works.
       await chrome.storage.local.set({ 'nb.settings': { ...settings, pageBorder: false } });
       report.switchOff = await until(() => hasBorder(id), false);
       await chrome.storage.local.set({ 'nb.settings': { ...settings, pageBorder: true } });
       report.switchOn = await until(() => hasBorder(id), true);
-      // Back and Forward while the run works: each page, restored or loaded, has the border.
       report.onBackWhileWorking = await go(id, 'back', 'c-text', true);
       report.onForwardWhileWorking = await go(id, 'forward', 'c-states', true);
       if (!report.onForwardWhileWorking)

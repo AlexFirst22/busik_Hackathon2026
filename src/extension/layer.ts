@@ -1,6 +1,3 @@
-// The browser control layer in the worker: one controller for the product's agent sessions and the developer's test
-// panel. A prompt from the layer goes to whoever holds its tab: the conversation that owns the tab (the PromptBroker),
-// or else the test panel.
 import { createChromeController } from '@src/browser-control';
 import type {
   AskAnswer,
@@ -11,7 +8,6 @@ import type {
   UserPrompt,
 } from '@src/browser-control';
 
-/** A handler for the prompts of tabs a product session holds. */
 export interface PromptRoute {
   owns(tabId: number): boolean;
   prompt: UserPrompt;
@@ -24,7 +20,6 @@ export function addPromptRoute(route: PromptRoute): void {
   routes.push(route);
 }
 
-/** The test panel's prompts, for tabs no product session holds. */
 export function setFallbackPrompt(prompt: UserPrompt): void {
   fallback = prompt;
 }

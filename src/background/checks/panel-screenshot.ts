@@ -1,4 +1,3 @@
-// Renders the test panel in a tab and captures it, so the panel can be looked at in unattended runs.
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 import { attach } from '../spike-session';
@@ -9,7 +8,6 @@ defineCheck({
   description: 'Opens the side panel page in a tab (optionally on a given panel tab) and captures it as PNG.',
   async run(args) {
     const panelTab = (args.tab as string | undefined) ?? '';
-    // Optionally share a fixture page with the session first, so tabs that act on it have something to show.
     let shared: number | undefined;
     if (args.share) {
       const page = await chrome.tabs.create({ url: String(args.share), active: false });
@@ -21,7 +19,6 @@ defineCheck({
     try {
       await waitForLoad(tab.id!);
       await sleep(Number(args.waitMs ?? 1000));
-      // Optionally leave a confirmation waiting, so the Prompts tab shows a card.
       let pending: Promise<unknown> | undefined;
       if (args.pendingDelete && shared !== undefined) {
         const { session } = await (await import('../layer')).layer();
@@ -33,7 +30,6 @@ defineCheck({
         await waitForLoad(tab.id!);
         await sleep(800);
       }
-      // Optionally run scenarios first, so their results show in the Scenarios tab.
       if (args.runSets) await (await import('../scenarios/registry')).runAll(args.runSets as never);
       await sleep(300);
       const image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });

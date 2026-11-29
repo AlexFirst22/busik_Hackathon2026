@@ -1,5 +1,3 @@
-// Scenarios for keys (Enter, Space, newlines) and how they are classified, and for masked values in the audit and in
-// evidence. Each reproduces a reported case and checks it is closed.
 import type { AuditEntry, Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate } from '../checks/helpers';
@@ -283,7 +281,6 @@ defineScenario({
       const snap = await ctx.call('snapshot');
       const preview = refOf(snap, /button "Preview"/);
       await evaluate(tabId, undefined, `document.getElementById('doc-action').textContent = 'Delete account'; 1`);
-      // A scoped snapshot always captures afresh (a find may reuse the last capture), and prints only its scope.
       const scoped = await ctx.call('snapshot', { scope: refOf(snap, /button "Other action"/) });
       const r = await ctx.call('click', { target: { ref: preview } });
       const c = await evaluate<string[]>(tabId, undefined, 'window.clicks');

@@ -1,7 +1,3 @@
-// The panel journal. Every event for a conversation gets the next sequence number and goes to the panels subscribed to
-// it. A bounded window of recent events (without the streaming text updates) is kept in storage.session, so a panel
-// that reconnects with `sinceSeq` gets what it missed; the reply streaming now is kept apart and sent whole. Text
-// updates are coalesced to about 50 ms.
 import type { PanelEvent, PanelEventBody } from '@src/ui/protocol';
 
 const WINDOW = 300;
@@ -43,7 +39,6 @@ export class Journal {
     return journal;
   }
 
-  /** Waits until the stored window is loaded, so sequence numbers continue after a worker restart. */
   async ready(conversationId: string): Promise<void> {
     await this.#journal(conversationId).loaded;
   }
@@ -67,7 +62,6 @@ export class Journal {
     return this.#journal(conversationId).streaming;
   }
 
-  /** The events after `sinceSeq`, or null when the window no longer reaches back that far. */
   since(conversationId: string, sinceSeq: number): PanelEvent[] | null {
     const journal = this.#journal(conversationId);
     if (sinceSeq >= journal.seq) return [];
@@ -80,7 +74,6 @@ export class Journal {
     const journal = this.#journal(conversationId);
     if (body.type === 'message_update') {
       journal.streaming = { id: body.id, text: body.text };
-      // Coalesced: the latest text goes out at most every 50 ms.
       journal.pendingUpdate ??= setTimeout(() => {
         journal.pendingUpdate = undefined;
         const current = journal.streaming;
@@ -97,7 +90,6 @@ export class Journal {
     this.#send(conversationId, body, body.type !== 'snapshot' && body.type !== 'history' && body.type !== 'export');
   }
 
-  /** Sends to one sink only (a snapshot or a replay for a panel that just subscribed). */
   direct(conversationId: string | null, sink: Sink, body: PanelEventBody): void {
     const seq = conversationId ? this.#journal(conversationId).seq : 0;
     sink({ ...body, seq, conversationId } as PanelEvent);

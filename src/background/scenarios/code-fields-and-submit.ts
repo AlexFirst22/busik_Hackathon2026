@@ -1,6 +1,3 @@
-// Scenarios for code fields (which are masked and which are not) and the expectation and read-back of fill_form.
-// Each reproduces a reported case and checks it is closed. A ref of an unshared tab attaching to it again is a unit
-// test: controller.test.ts.
 import type { ActionReceipt, AuditEntry, Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate } from '../checks/helpers';
@@ -10,10 +7,8 @@ import type { ScenarioContext } from './registry';
 import { refOf } from './set-c';
 
 const PAGE = `${FIXTURE_ORIGIN}/d-code-fields-and-submit.html`;
-/** The codes the user typed into the five code fields, by field id; counted in results, never printed. */
 const CODES: Record<string, string> = { vc: '482913', ac: '573024', mc: '619135', vf: '730246', op: '841357' };
 const NEW_CODE = '902468';
-/** Ordinary code fields: their values are printed. */
 const PLAIN: Record<string, string> = { promo: 'SAVE10', zip: '94107', postal: 'SW1A 1AA' };
 
 async function openPage(ctx: ScenarioContext): Promise<{ tabId: number; snap: Result }> {
@@ -23,13 +18,11 @@ async function openPage(ctx: ScenarioContext): Promise<{ tabId: number; snap: Re
 
 const read = <T>(tabId: number, expression: string) => evaluate<T>(tabId, undefined, expression);
 const err = (r: Result) => (r.ok ? 'ok' : `${r.error?.code}/${r.error?.delivered}`);
-/** How many of the codes appear in a value. */
 const leaks = (value: unknown) => {
   const json = JSON.stringify(value);
   return [...Object.values(CODES), NEW_CODE].filter(code => json.includes(code)).length;
 };
 
-/** Runs `run` with the audit recorded; returns its value and the entries. */
 async function audited<T>(run: () => Promise<T>): Promise<{ value: T; entries: AuditEntry[] }> {
   const { controller } = await layer();
   const entries: AuditEntry[] = [];
@@ -41,7 +34,6 @@ async function audited<T>(run: () => Promise<T>): Promise<{ value: T; entries: A
   }
 }
 
-/** Types values into fields as a user would leave them: value set, input and change fired. */
 function fillAsUser(tabId: number, values: Record<string, string>) {
   return read(
     tabId,

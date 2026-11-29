@@ -1,6 +1,3 @@
-// Settings → Providers → Voice input: the voice model that turns a recording into text, offered for each OpenAI or
-// Gemini provider with a key, and the language spoken. The microphone's status is in Settings → Permissions. Voice
-// input uses a provider's model, so its card sits with them.
 import { voiceModelsFor } from '@src/llm';
 import { DEFAULT_SETTINGS, keysStorage, providersStorage, settingsStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';

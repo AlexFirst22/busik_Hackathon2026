@@ -1,6 +1,3 @@
-// Scenarios for masking in places that are easy to miss: controls found only by layout, frames that cannot be placed,
-// selects in evidence, error messages and record contexts. Each reproduces a reported case and checks it is closed.
-// Readiness listeners after a failed navigation are a unit test: controller.test.ts.
 import type { AuditEntry, Result, ScreenshotData } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -21,12 +18,9 @@ async function openPage(ctx: ScenarioContext): Promise<{ tabId: number; snap: Re
 
 const read = <T>(tabId: number, expression: string) => evaluate<T>(tabId, undefined, expression);
 const err = (r: Result) => (r.ok ? 'ok' : `${r.error?.code}/${r.error?.delivered}`);
-/** Runs of 12 or more digits (spaces and dashes allowed between them): most of a card number. */
 const digitRuns = (value: unknown) => (JSON.stringify(value).match(/\d(?:[\s-]?\d){11,}/g) ?? []).length;
-/** Card numbers and the one-time code of the fixture, counted, never printed. */
 const leaks = (value: unknown) => digitRuns(value) + (JSON.stringify(value).includes(CODE) ? 1 : 0);
 
-/** Runs `run` with the audit recorded; returns its value and the entries. */
 async function audited<T>(run: () => Promise<T>): Promise<{ value: T; entries: AuditEntry[] }> {
   const { controller } = await layer();
   const entries: AuditEntry[] = [];

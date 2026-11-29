@@ -1,12 +1,9 @@
-// Settings → Permissions → Microphone, after Claude in Chrome's: whether Migra Perun may use the microphone for voice
-// input, with the way to allow it or to turn it off in Chrome.
 import { useEffect, useState } from 'react';
 import { Button } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
 import { CheckIcon } from '@src/ui/icons';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 
-/** Chrome's page for this extension's site permissions, where the microphone is allowed or blocked. */
 const openChromeSettings = () =>
   void chrome.tabs.create({
     url: `chrome://settings/content/siteDetails?site=${encodeURIComponent(location.origin)}`,

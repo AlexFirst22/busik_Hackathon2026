@@ -1,7 +1,3 @@
-// The first run: the welcome page, opened when the extension is installed. A paper plane flies across the top, then
-// three questions, one at a time: the user's native country, the country they are in now, and anything about
-// themselves, written as in a chat. The answers go to the local profile (Settings → Data shows them) and to the agent's
-// prompt, so it knows whose offices and services to use. Open the chat opens the side panel on this tab.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DEFAULT_SETTINGS, settingsStorage } from '@src/store/settings';
@@ -20,7 +16,6 @@ import { Flag } from '@src/ui/flag';
 const PANEL_PATH = 'sidepanel.html';
 const EMPTY: Profile = {};
 
-/** The three answers, under the profile keys the agent's forms use. */
 export const WELCOME_KEYS = {
   native: 'native_country',
   current: 'current_country',
@@ -40,7 +35,6 @@ const QUESTIONS: Question[] = [
   { key: WELCOME_KEYS.about, label: 'welcome.q.about', hint: 'welcome.q.aboutHint', kind: 'about' },
 ];
 
-/** The profile's labels for the three answers, in English: Settings shows them, the agent reads them. */
 const PROFILE_LABELS: Record<Question['key'], string> = {
   native_country: 'Native country',
   current_country: 'Country I am in now',
@@ -66,8 +60,6 @@ export function Welcome() {
   useEffect(() => {
     void chrome.tabs.getCurrent().then(tab => (tabId.current = tab?.id));
   }, []);
-  // Earlier answers are offered again. Nothing is guessed: a migrant's browser language names where they come from,
-  // not where they are.
   useEffect(() => {
     setAnswers(prev => {
       const next = { ...prev };
@@ -80,17 +72,13 @@ export function Welcome() {
   const value = answers[question.key] ?? '';
   const last = step === QUESTIONS.length - 1;
 
-  /** The answers were confirmed and saved: the last step then offers Open the chat. */
   const [saved, setSaved] = useState(false);
-  /** Open the chat was pressed: if the panel did not open, the page says how to open it. */
   const [opened, setOpened] = useState(false);
   const answer = (key: string, v: string) => {
     setAnswers(a => ({ ...a, [key]: v }));
-    // A changed answer is confirmed again.
     setSaved(false);
   };
 
-  /** Confirm: saves what was answered and marks the welcome done. */
   const confirm = () => {
     void Promise.all([
       saveToProfile(QUESTIONS.map(q => ({ key: q.key, label: PROFILE_LABELS[q.key], value: answers[q.key] ?? '' }))),
@@ -101,7 +89,6 @@ export function Welcome() {
     );
   };
 
-  /** Open the chat on this tab. Inside the click: sidePanel.open needs the user's gesture, so nothing is awaited first. */
   const openChat = () => {
     setOpened(true);
     const id = tabId.current;
@@ -126,12 +113,10 @@ export function Welcome() {
           <p className="max-w-md text-[15px] leading-relaxed text-nb-muted">{t('welcome.tagline')}</p>
         </header>
 
-        {/* Above what follows it: its animation makes it a layer of its own, and the country list drops out of it. */}
         <main
           className="mp-rise relative z-10 w-full rounded-2xl border border-nb-border bg-nb-bg p-6 shadow-soft"
           style={{ animationDelay: '0.25s' }}>
           {saved ? (
-            // Confirmed: the questions are done, and the card holds only Open the chat.
             <div className="mp-rise flex flex-col items-center gap-4 py-4 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-nb-positive text-white ring-4 ring-nb-positive-faint">
                 <Tick size={24} />
@@ -214,10 +199,6 @@ export function Welcome() {
 
 const NO_SYNC: AboutSync = { hash: '', keys: [] };
 
-/**
- * What the extension read from About me into the profile: while it reads, a spinner; then the fields, which forms and
- * the agent use from now on. Nothing when About me is empty.
- */
 function AboutRead({ profile }: { profile: Profile }) {
   const sync = useStorage(aboutSyncStorage, NO_SYNC);
   const text = profile.about_me?.value?.trim() ?? '';
@@ -248,7 +229,6 @@ function AboutRead({ profile }: { profile: Profile }) {
   );
 }
 
-/** "Question 1 of 3" with a bar per question: green when answered or passed. */
 function Progress({ step }: { step: number }) {
   return (
     <div className="flex items-center gap-3">
@@ -267,7 +247,6 @@ function Progress({ step }: { step: number }) {
   );
 }
 
-/** A country, typed or picked from a list of every country, with its flag, in the interface's language. */
 function CountryInput({
   id,
   value,
@@ -289,7 +268,6 @@ function CountryInput({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const list = useRef<HTMLUListElement>(null);
-  // Names that start with what was typed come first, then those that contain it.
   const query = value.trim().toLowerCase();
   const shown = useMemo(() => {
     if (!query) return countries;
@@ -313,7 +291,6 @@ function CountryInput({
         <Flag code={chosen} width={22} />
       </span>
       <input
-        // A new question gets the focus, so the user can type at once.
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         id={id}
@@ -341,7 +318,6 @@ function CountryInput({
             setActive(a => Math.min(Math.max(a + step, 0), Math.max(shown.length - 1, 0)));
           } else if (e.key === 'Enter') {
             e.preventDefault();
-            // Enter picks the highlighted country; with the list closed, or the country already picked, it goes on.
             if (open && shown[active] && shown[active].name !== value) pick(shown[active].name);
             else onEnter();
           } else if (e.key === 'Escape') {
@@ -357,7 +333,6 @@ function CountryInput({
           aria-label={t('welcome.countryPlaceholder')}
           className="absolute inset-x-0 top-full z-10 mt-1.5 max-h-64 overflow-y-auto rounded-lg border border-nb-border bg-nb-bg p-1 shadow-pop">
           {shown.map((c, i) => (
-            // The list follows the field's keys (the field has the focus), so its options take no focus of their own.
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events
             <li
               key={c.code}
@@ -365,7 +340,6 @@ function CountryInput({
               role="option"
               aria-selected={i === active}
               className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[14px] ${i === active ? 'bg-nb-surface text-nb-fg' : 'text-nb-fg'}`}
-              // Picked on mouse down, before the field's blur closes the list.
               onMouseDown={e => {
                 e.preventDefault();
                 pick(c.name);
@@ -382,10 +356,6 @@ function CountryInput({
   );
 }
 
-/**
- * "About me": free text, which may stay empty. Enter is a new line; Ctrl+Enter (Cmd+Enter) confirms, as the button under
- * the card does.
- */
 function AboutInput({ value, onChange, onSend }: { value: string; onChange: (v: string) => void; onSend: () => void }) {
   return (
     <div className="flex flex-col gap-1 rounded-2xl border border-nb-border bg-nb-bg p-2 shadow-soft focus-within:border-nb-accent focus-within:ring-1 focus-within:ring-nb-accent">
@@ -430,27 +400,20 @@ function Arrow() {
   );
 }
 
-/** The writing: one loop of the scene, in seconds; every part keeps time with it (SMIL, one clock). */
 const LOOP = 6;
 
-/** The lines the pen writes on the sheet: where each starts and ends, and when (as parts of the loop). */
 const LINES = [
   { x0: 205, x1: 395, y: 78, from: 0.05, to: 0.27 },
   { x0: 205, x1: 380, y: 106, from: 0.31, to: 0.52 },
   { x0: 205, x1: 330, y: 134, from: 0.56, to: 0.7 },
 ];
 
-/**
- * A line of handwriting: loops and waves of steady height, with a gap between words, so the ink advances evenly from
- * left to right and the pen's tip can follow it in a straight line.
- */
 function scribble(x0: number, x1: number, y: number, seed: number): string {
   let d = `M ${x0} ${y}`;
   let x = x0;
   let i = seed;
   while (x < x1 - 8) {
     i++;
-    // Every few letters, a word ends: the pen moves on without ink.
     if (i % 6 === 0) {
       x += 9;
       d += ` M ${x} ${y}`;
@@ -464,7 +427,6 @@ function scribble(x0: number, x1: number, y: number, seed: number): string {
   return d;
 }
 
-/** The pen's tip over the loop: resting, then along each line as it is written, then to the stamp, then back. */
 function penPath(): { values: string; keyTimes: string } {
   const points: Array<[number, number, number]> = [[0, 420, 40]];
   for (const l of LINES) points.push([l.from, l.x0, l.y], [l.to, l.x1, l.y]);
@@ -475,7 +437,6 @@ function penPath(): { values: string; keyTimes: string } {
   };
 }
 
-/** The welcome's scene: a pen writing a form on a sheet of paper, which gets a green stamp when it is done. */
 function PenScene(): ReactNode {
   const reduced = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
   const pen = penPath();
@@ -484,7 +445,6 @@ function PenScene(): ReactNode {
     <div className="w-full" aria-hidden>
       <svg viewBox="0 0 600 220" className="h-auto w-full overflow-visible">
         <g transform="rotate(-3 300 110)">
-          {/* The sheet, its shadow and its ruled lines. */}
           <rect x={176} y={22} width={256} height={186} rx={8} fill="rgb(var(--nb-border))" opacity={0.5} />
           <rect
             x={170}
@@ -501,7 +461,6 @@ function PenScene(): ReactNode {
             <path key={y} d={`M 196 ${y + 4} h 210`} stroke="rgb(var(--nb-border))" strokeWidth={1.5} />
           ))}
           <path d="M 196 180 h 90" stroke="rgb(var(--nb-border))" strokeWidth={1.5} strokeDasharray="4 4" />
-          {/* The handwriting: each line appears behind the pen, then the sheet starts again. */}
           {LINES.map((l, i) => (
             <path
               key={i}
@@ -525,7 +484,6 @@ function PenScene(): ReactNode {
               )}
             </path>
           ))}
-          {/* The stamp: a green tick that lands when the form is written. */}
           <g transform="translate(372 166)">
             <g opacity={reduced ? 1 : 0}>
               {reduced ? null : (
@@ -558,7 +516,6 @@ function PenScene(): ReactNode {
               />
             </g>
           </g>
-          {/* The pen: a fountain pen whose nib is at the group's origin, moved with the writing. */}
           <g transform={reduced ? 'translate(330 134)' : undefined}>
             {reduced ? null : (
               <animateTransform

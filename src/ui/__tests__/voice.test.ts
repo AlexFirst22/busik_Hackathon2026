@@ -51,7 +51,6 @@ describe('voice input', () => {
   });
 });
 
-/** A fake MediaRecorder, so a test can end a recording the way Chrome does when the microphone goes away. */
 class FakeRecorder {
   static last: FakeRecorder;
   state = 'inactive';
@@ -86,7 +85,7 @@ describe('Recorder', () => {
     useFakes();
     const onEnd = vi.fn();
     const recorder = (await Recorder.start(onEnd)) as Recorder;
-    FakeRecorder.last.stop(); // the microphone was unplugged
+    FakeRecorder.last.stop();
     expect(onEnd).toHaveBeenCalledOnce();
     expect(track.stop).toHaveBeenCalled();
     expect((await recorder.stop()).size).toBe(1);

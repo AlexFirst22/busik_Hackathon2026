@@ -1,4 +1,3 @@
-// Fixture set C: the confirmation gate. The user is scripted.
 import type { ConfirmPolicy, Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -11,7 +10,6 @@ import { refOf } from './set-c';
 
 const PAGE = `${FIXTURE_ORIGIN}/c-sensitive.html`;
 
-/** Runs fn with a scripted user, recording every prompt shown. */
 export async function withUser<T>(respond: Responder, fn: (seen: OpenPrompt[]) => Promise<T>): Promise<T> {
   const seen: OpenPrompt[] = [];
   const previous = setResponder((p, a) => {
@@ -27,10 +25,6 @@ export async function withUser<T>(respond: Responder, fn: (seen: OpenPrompt[]) =
 
 export const approve: Responder = (_p, a) => void a('approve');
 export const decline: Responder = (_p, a) => void a('decline');
-/**
- * Approves only a plain field's own Enter, which is a submit (Enter in a text field with no form), and declines
- * anything else: scenarios about the key guard need that Enter to go ahead so the guard is what stops it.
- */
 export const approveFieldEnter: Responder = (p, a) =>
   void a(p.kind === 'confirm' && /Enter in a text field with no form/.test(p.request.reason) ? 'approve' : 'decline');
 
@@ -402,8 +396,6 @@ defineScenario({
 
 void answer;
 
-// ask_user.
-
 const LOGIN = `${FIXTURE_ORIGIN}/c-login.html`;
 
 async function withHuman<T>(ctx: ScenarioContext, fn: () => Promise<T>): Promise<T> {
@@ -430,7 +422,6 @@ defineScenario({
         (_p, a) => {
           void (async () => {
             during = (await ctx.call('click', { target: { ref: refOf(snap, /button "Sign in"/) } })).error?.code;
-            // The person signs in themselves, in the page.
             await evaluate(
               tabId,
               undefined,

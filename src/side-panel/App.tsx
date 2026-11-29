@@ -1,5 +1,3 @@
-// The side panel. A view: it draws the worker's events and sends commands; it holds no state a run depends on, and it
-// never reads the conversation stores.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { capabilityOf, DEFAULT_SETTINGS, keysStorage, providersStorage, settingsStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
@@ -46,10 +44,6 @@ import { RadarDrawer, urgentCount, useRadar } from './Radar';
 const NO_PROVIDERS: ProviderConfig[] = [];
 const NO_KEYS: Record<string, string> = {};
 
-/**
- * Brings a conversation's own tab to the front with its panel open. `sidePanel.open` needs the user's gesture, so it is
- * called before any await; the conversation's panel is already enabled on its tabs.
- */
 function showTab(tabId: number): void {
   chrome.sidePanel.open({ tabId }).catch(() => undefined);
   void chrome.tabs
@@ -58,7 +52,6 @@ function showTab(tabId: number): void {
     .catch(() => undefined);
 }
 
-/** Saves text as a file from the panel, through an anchor's download. */
 function downloadText(filename: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });
@@ -70,10 +63,8 @@ export function App() {
   useLanguage();
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
   const providers = useStorage(providersStorage, NO_PROVIDERS);
-  // The no-model card waits for the providers to be read, so it does not flash while the panel opens.
   const providersRead = useSyncExternalStore(providersStorage.subscribe, () => providersStorage.getSnapshot() !== null);
   const apiKeys = useStorage(keysStorage, NO_KEYS);
-  // Voice input: the panel sends the recording to the chosen voice model's provider, with its key.
   const voice = voiceSetup(settings, providers, apiKeys);
   const transcribe = voice
     ? (audio: Uint8Array) => {
@@ -84,7 +75,6 @@ export function App() {
   const [client, setClient] = useState<PanelClient | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [state, dispatch] = useReducer(reduce, INITIAL);
-  // Mode, model and effort chosen before the first message of a new conversation.
   const [draftMode, setDraftMode] = useState<PermissionMode | null>(null);
   const [draftPair, setDraftPair] = useState<LivePair | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -94,17 +84,12 @@ export function App() {
   const urgent = urgentCount(radar);
   const shortcuts = useShortcuts();
   const [autoNotice, setAutoNotice] = useState(false);
-  /** A message held back because it looks like a card number. */
   const [held, setHeld] = useState<string | null>(null);
-  /** Tabs picked with @ before the conversation exists; shared with the first message. */
   const [pendingTabs, setPendingTabs] = useState<Array<{ tabId: number; title: string }>>([]);
   const [confirmNewChat, setConfirmNewChat] = useState(false);
-  /** Text to put back into the composer: queued messages returned on Stop, or one taken back to edit. */
   const [draft, setDraft] = useState('');
-  /** Files attached to the next message, already in the blob store. */
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
-  // Selections arrive from the context menu as quote chips for the next message.
   const [quotes, setQuotes] = useState<Array<{ text: string; url: string; title: string }>>([]);
   const quotesTaken = useRef(0);
   useEffect(() => {
@@ -112,12 +97,10 @@ export function App() {
     quotesTaken.current = state.selections.length;
     if (fresh.length) setQuotes(current => [...current, ...fresh]);
   }, [state.selections]);
-  // A screenshot of the tab arrives from the worker as a file for the next message.
   const taken = useRef(0);
   useEffect(() => {
     const fresh = state.attached.slice(taken.current);
     taken.current = state.attached.length;
-    // Never past the cap, even when a screenshot arrives after other files filled the message.
     if (fresh.length) setFiles(current => [...current, ...fresh].slice(0, MAX_FILES));
   }, [state.attached]);
   const clearFiles = () => {
@@ -125,10 +108,6 @@ export function App() {
     setFiles([]);
     setAttachError(null);
   };
-  /**
-   * The panel writes an attached file to the blob store itself, since a port carries JSON, and sends its id; the
-   * worker checks it again and moves it to the conversation when the message is sent.
-   */
   const attach = async (list: File[]) => {
     setAttachError(null);
     let room = MAX_FILES - files.length;
@@ -154,7 +133,6 @@ export function App() {
         continue;
       }
       room--;
-      // Two drops at once each counted the chips before either was added: the cap holds here too.
       setFiles(current =>
         [...current, { ref, ...(kind.kind === 'image' ? { preview: URL.createObjectURL(file) } : {}) }].slice(
           0,
@@ -178,7 +156,6 @@ export function App() {
         installTestHook(tabId);
         created = new PanelClient(tabId);
         created.onEvent(event => {
-          // An export arrives as Markdown for this panel, and is saved as a file.
           if (event.type === 'export') downloadText(event.filename, event.markdown);
           dispatch(event);
         });
@@ -204,13 +181,9 @@ export function App() {
 
   const conversation = state.conversation;
   const mode: PermissionMode = conversation?.mode ?? draftMode ?? settings.defaultMode;
-  // The conversation's live pair, the draft of a new chat, or one made from the settings. A model that is no longer
-  // configured falls back to the default model, then to the first one there is.
   const fallback = pickModel(models, settings.defaultModel);
   const made = fallback ? makePair(fallback, settings.reasoning, capabilityOf(providers, fallback)) : null;
   const pair = state.live ?? (!state.conversationId ? draftPair : null) ?? made;
-  // A new chat makes its pair once, when the settings and providers are read, and holds it as its draft until the first
-  // message, even if another tab changes the defaults meanwhile.
   const settingsRead = useSyncExternalStore(settingsStorage.subscribe, () => settingsStorage.getSnapshot() !== null);
   useEffect(() => {
     if (state.conversationId) setDraftPair(null);
@@ -218,7 +191,6 @@ export function App() {
   }, [state.conversationId, draftPair, made, settingsRead, providersRead]);
   const model = pickModel(models, pair?.model, settings.defaultModel);
   const reasoning: ReasoningEffort = pair?.reasoning ?? 'none';
-  /** A model or effort chosen in the picker: the conversation's, or the draft's; the latest is the default too. */
   const choose = (next: LivePair) => {
     if (state.conversationId) {
       client?.send({ type: 'set-model', conversationId: state.conversationId, ...next });
@@ -228,24 +200,16 @@ export function App() {
     void settingsStorage.set(s => ({ ...s, defaultModel: next.model, reasoning: next.reasoning }));
   };
   const active = isActive(state.status);
-  /** The latest plan of the conversation, pinned above the composer. */
   const plan = state.entries.findLast(e => e.kind === 'plan') as Extract<DisplayEntry, { kind: 'plan' }> | undefined;
-  /** The plan whose run the user opened the composer in; a new plan folds it again. */
   const [openedFor, setOpenedFor] = useState<string | null>(null);
-  /** While the agent works through an unfinished plan, the composer folds, so the steps have the room. */
   const planning = !!plan && !plan.finished && active;
   const folded = planning && openedFor !== plan.id;
   const stop = () => state.conversationId && client?.send({ type: 'stop', conversationId: state.conversationId });
-  /** Sends a command the user gave that starts a run. */
   const startRun = (command: PanelCommand) => {
     client?.send(command);
   };
   const history = state.entries.filter(e => e.kind === 'user').map(e => (e as { text: string }).text);
 
-  /**
-   * The mode for this conversation, or the next one; the latest choice is the default for new conversations too. The
-   * first switch to Auto explains it once.
-   */
   const changeMode = (next: PermissionMode) => {
     if (next === 'auto' && !settings.autoNoticeShown) setAutoNotice(true);
     if (state.conversationId) {
@@ -258,8 +222,6 @@ export function App() {
   const keys = useRef({ changeMode, mode });
   keys.current = { changeMode, mode };
 
-  // The panel's keys. Esc stops the run; a focused write card, the launcher, a menu or a dialog takes it first.
-  // Ctrl/Cmd+/ focuses the input, and Ctrl/Cmd+Shift+P switches the mode.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -295,16 +257,11 @@ export function App() {
     if (client) client.send({ type: 'new-chat', tabId: client.tabId });
   };
 
-  /**
-   * Sends what the composer holds with `text`. A shortcut adds its start page, mode and model; while the agent works,
-   * the text joins the queue and the start page is not opened.
-   */
   const sendMessage = (
     text: string,
     extra: { mode?: PermissionMode; model?: ModelRef; startUrl?: string; shortcut?: true } = {},
   ): void => {
     if (!client) return;
-    // `/compact` compacts the conversation now, or at the next turn boundary of a run.
     if (text.trim() === '/compact') {
       if (state.conversationId) client.send({ type: 'compact', conversationId: state.conversationId });
       return;
@@ -354,7 +311,6 @@ export function App() {
     sendMessage(s.text, active ? {} : { mode: s.mode, model: s.model, startUrl: s.startUrl, shortcut: true });
   };
 
-  /** "Do it now" on the radar: the item's task, in a new conversation in this tab. */
   const runPrompt = (text: string) => {
     if (!client || active || !model) return;
     setRadarOpen(false);
@@ -383,10 +339,8 @@ export function App() {
 
   return (
     <div className="nb-panel flex h-full flex-col">
-      {/* The header has no field of its own, so it is part of the panel; a line under it only above a conversation. */}
       <header
         className={`nb-glass flex items-center gap-1 border-b px-2 py-1.5 ${empty && state.loaded ? 'border-transparent' : 'border-nb-border/60'}`}>
-        {/* Chrome's own bar above the panel shows the extension's icon and name: the header shows only its buttons. */}
         <h1 className="sr-only">{conversation?.title || t('panel.newChat')}</h1>
         <span className="flex-1" />
         <IconButton label={t('wallet.title')} onClick={() => setWalletOpen(o => !o)}>
@@ -407,7 +361,6 @@ export function App() {
         <IconButton label={t('panel.newChat')} onClick={() => newChat(confirmNewChat)}>
           <NewChatColorIcon size={34} />
         </IconButton>
-        {/* Recent tasks opens once the conversation in this tab stops; other tabs' panels are free. */}
         <IconButton
           label={t('history.title')}
           title={active ? t('history.busy') : undefined}
@@ -431,7 +384,6 @@ export function App() {
         </div>
       ) : null}
       {!empty ? (
-        // The task view, not the chat's history: the latest task, its steps, what the agent does now, the outcome.
         <TaskView
           entries={state.entries.filter(e => e.kind !== 'plan')}
           streaming={state.streaming}
@@ -458,7 +410,6 @@ export function App() {
         />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {/* A new chat is an empty space above the composer; only a panel still loading says so. */}
           <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
             {state.loaded ? null : <p className="text-sm text-nb-muted">{t('panel.loading')}</p>}
           </div>
@@ -487,8 +438,6 @@ export function App() {
         onOpen={id => {
           setHistoryOpen(false);
           if (!client) return;
-          // A conversation with tabs in this session is shown in its own tab, not copied here (the worker sets that
-          // tab's panel back to it); any other is only shown in this panel until the user takes it up.
           const tabs = state.history.find(item => item.id === id)?.tabs ?? [];
           if (tabs.length && !tabs.includes(client.tabId)) showTab(tabs[0]);
           client.send({ type: 'open', conversationId: id, tabId: client.tabId });
@@ -534,7 +483,6 @@ export function App() {
       />
       {folded ? <ComposerBar active={active} onOpen={() => plan && setOpenedFor(plan.id)} onStop={stop} /> : null}
       {planning && !folded ? <FoldComposer onFold={() => setOpenedFor(null)} /> : null}
-      {/* Explain this page: the page in the user's own words, while no task runs. Nothing is filled in or sent. */}
       {!active && model ? (
         <div className="flex px-3 pb-1.5">
           <button
@@ -547,7 +495,6 @@ export function App() {
           </button>
         </div>
       ) : null}
-      {/* Folded, the composer stays mounted, so a draft, its files and quotes are kept. */}
       <div className={folded ? 'hidden' : 'contents'}>
         <Composer
           active={active}
@@ -650,7 +597,6 @@ function IconButton({
   children,
 }: {
   label: string;
-  /** The tooltip, when it says more than the label. */
   title?: string;
   disabled?: boolean;
   onClick: () => void;

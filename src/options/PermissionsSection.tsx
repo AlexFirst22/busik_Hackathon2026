@@ -1,7 +1,3 @@
-// Settings → Permissions: the microphone, the browser features (Chrome permissions the user allows here), then the
-// one site list: what Allow, Ask and Block do, then each site set to
-// one of them, with the date it was set and a remove icon, and adding a site by hand. Nothing here allows payments,
-// access grants or secrets. The default mode is in Settings → General.
 import { Fragment, useState } from 'react';
 import { siteRulesStorage } from '@src/store/settings';
 import type { SiteRule, SiteRuleEntry } from '@src/store/settings';
@@ -15,17 +11,12 @@ import { TrashIcon } from '@src/ui/icons';
 
 const EMPTY: Record<string, SiteRuleEntry> = {};
 
-/** The three rules, each with what it does, listed above the sites. */
 const RULES = [
   ['perm.allow', 'perm.allowHint'],
   ['perm.ask', 'perm.askHint'],
   ['perm.block', 'perm.blockHint'],
 ] as const;
 
-/**
- * The site key of what the user typed: a host or an address. The same rules as the layer's `siteOf` (lower case,
- * no trailing dot, no leading `www.`, the port when not the default); a unit test keeps the two in step.
- */
 export function siteFromInput(input: string): string {
   const text = input.trim();
   if (!text) return '';

@@ -1,5 +1,3 @@
-// While the agent works through the steps of a plan, the composer folds into this bar, so the steps have the room.
-// The bar opens the composer again, and keeps Stop within reach; an open composer has a line to fold it back.
 import { t } from '@src/ui/i18n';
 
 const pill = 'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow-sm transition-colors';
@@ -20,7 +18,6 @@ function ChevronIcon({ up }: { up: boolean }) {
   );
 }
 
-/** The folded composer: open it to write, or stop the run. */
 export function ComposerBar({ onOpen, onStop, active }: { onOpen: () => void; onStop: () => void; active: boolean }) {
   return (
     <div className="flex items-center gap-2 border-t border-nb-border/60 px-3 py-2">
@@ -43,7 +40,6 @@ export function ComposerBar({ onOpen, onStop, active }: { onOpen: () => void; on
   );
 }
 
-/** Above an open composer during a plan: folds it back. */
 export function FoldComposer({ onFold }: { onFold: () => void }) {
   return (
     <div className="flex justify-center px-3 pt-1">

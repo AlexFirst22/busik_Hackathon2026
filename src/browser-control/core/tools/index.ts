@@ -10,7 +10,6 @@ import { askUser } from './ask';
 import { fillForm } from './fill';
 import { upload } from './upload';
 
-/** Tool name to handler. Arguments arrive validated against the catalogue's schema. */
 export const TOOL_HANDLERS: Record<string, ToolHandler> = {
   snapshot: (ctx, args) => snapshot(ctx, args as never),
   find: (ctx, args) => find(ctx, args as never),

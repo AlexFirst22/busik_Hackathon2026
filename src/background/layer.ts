@@ -1,4 +1,3 @@
-// The browser control layer in the test extension: one controller, one session for the test panel.
 import { argsJsonSchema } from '@src/browser-control';
 import { controllerReady, setFallbackPrompt } from '@src/extension/layer';
 import type { AuditEntry, Capability, ConfirmPolicy, Controller, Session, UrlPolicy } from '@src/browser-control';
@@ -82,7 +81,6 @@ register('layer.state', async () => {
   return state();
 });
 
-// The user's allow and deny lists (Session tab). Not a protocol tool: the agent cannot change the policy.
 register('layer.setPolicy', async params => {
   const { session } = await layer();
   await session.setUrlPolicy(params as UrlPolicy);
@@ -90,7 +88,6 @@ register('layer.setPolicy', async params => {
   return state();
 });
 
-// The user's confirmation policy and capabilities (Session tab); the agent cannot change them.
 register('layer.setConfirmPolicy', async params => {
   const { session } = await layer();
   session.setConfirmPolicy((params as { policy: ConfirmPolicy }).policy);

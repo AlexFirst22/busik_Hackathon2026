@@ -1,5 +1,3 @@
-// Scripted-model helpers for the agent's tests: the summary call of compaction has no tools, so a script tells it apart
-// from the agent's turns and numbers only the agent's turns.
 import type { ScriptedCall, ScriptedReply } from '@src/llm';
 
 export const SCRIPTED_SUMMARY =
@@ -9,7 +7,6 @@ export function isSummaryCall(call: ScriptedCall): boolean {
   return call.tools.length === 0;
 }
 
-/** Answers summary calls with `summary` and passes the agent's turns to `script`, counted from 0. */
 export function withSummaries(
   script: (call: ScriptedCall, turn: number) => ScriptedReply,
   summary: string | ((call: ScriptedCall) => ScriptedReply) = SCRIPTED_SUMMARY,

@@ -1,6 +1,3 @@
-// The composer: a growing input where Enter sends and Shift+Enter adds a line (IME composition handled), ↑ recalls
-// earlier prompts, the mode menu and the model picker beside it, and Send (an arrow) turning into Stop while a run is
-// active.
 import { useEffect, useRef, useState } from 'react';
 import type { ModelRef, PermissionMode } from '@src/store/types';
 import type { AttachmentRef } from '@src/ui/protocol';
@@ -21,10 +18,8 @@ type VoicePhase = 'idle' | 'starting' | 'recording' | 'transcribing';
 
 export type { ModelChoice };
 
-/** A file attached in the composer, already written to the blob store. */
 export interface PendingFile {
   ref: AttachmentRef;
-  /** An object URL for an image's thumbnail. */
   preview?: string;
 }
 
@@ -36,7 +31,6 @@ function size(bytes: number): string {
       : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** The chips of the files to send, each with a preview and a remove button. */
 export function AttachmentChips({ files, onRemove }: { files: PendingFile[]; onRemove?: (id: string) => void }) {
   if (!files.length) return null;
   return (
@@ -70,7 +64,6 @@ export function AttachmentChips({ files, onRemove }: { files: PendingFile[]; onR
 export type LauncherItem =
   { kind: 'shortcut'; shortcut: SavedShortcut } | { kind: 'command'; command: 'new' | 'compact' };
 
-/** What `/query` offers: pinned shortcuts, the others, then `/new` and `/compact`. */
 export function launcherItems(query: string, shortcuts: SavedShortcut[]): LauncherItem[] {
   const q = query.toLowerCase();
   const match = (name: string, description = '') => name.includes(q) || description.toLowerCase().includes(q);
@@ -85,7 +78,6 @@ export function launcherItems(query: string, shortcuts: SavedShortcut[]): Launch
   ];
 }
 
-/** The `/` launcher: a listbox above the input, driven from the input's keys. */
 function Launcher({
   items,
   selected,
@@ -103,7 +95,6 @@ function Launcher({
       className="flex max-h-60 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
       {items.length === 0 ? <li className="px-3 py-1.5 text-nb-muted">{t('launcher.none')}</li> : null}
       {items.map((item, i) => (
-        // The input keeps focus and handles the keys (aria-activedescendant); a click picks too.
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events
         <li
           key={item.kind === 'shortcut' ? item.shortcut.id : item.command}
@@ -133,17 +124,12 @@ function Launcher({
   );
 }
 
-/** The input's tallest size: half the panel's height, at most 400 px. */
 const MAX_INPUT_HEIGHT = () => Math.min(400, Math.round(window.innerHeight / 2));
 
 export function sameModel(a: ModelRef | null | undefined, b: ModelRef | null | undefined): boolean {
   return !!a && !!b && a.providerId === b.providerId && a.model === b.model;
 }
 
-/**
- * The model the picker shows: the first of `wanted` (the conversation's or the chosen one, then the default model)
- * that is still configured, else the first configured model. Null only when no model is configured.
- */
 export function pickModel(models: ModelChoice[], ...wanted: Array<ModelRef | null | undefined>): ModelRef | null {
   for (const ref of wanted) {
     const found = models.find(m => sameModel(m.ref, ref));
@@ -185,12 +171,9 @@ export function Composer({
   mode: PermissionMode;
   model: ModelRef | null;
   models: ModelChoice[];
-  /** The conversation's reasoning effort, shown in the model picker. */
   reasoning?: ReasoningEffort;
   onReasoning?: (reasoning: ReasoningEffort) => void;
-  /** The user's earlier prompts, oldest first, for ↑. */
   history: string[];
-  /** Text to put back into the input (queued messages returned on Stop). */
   draft?: string;
   onDraftUsed?: () => void;
   onSend: (text: string) => void;
@@ -198,30 +181,18 @@ export function Composer({
   onMode: (mode: PermissionMode) => void;
   onModel: (model: ModelRef) => void;
   notice?: React.ReactNode;
-  /** A tab picked with @. */
   onShareTab?: (tab: { tabId: number; title: string }) => void;
   sharedTabs?: number[];
-  /** Files attached to the next message: from +, drop or paste. */
   files?: PendingFile[];
   onAttach?: (files: File[]) => void;
-  /** "Screenshot of this tab" in the + menu. */
   onScreenshot?: () => void;
   onRemoveFile?: (id: string) => void;
-  /**
-   * Voice input: turns a recording into text with the voice model chosen in Settings, or null when none is chosen.
-   * Without it, no microphone button.
-   */
   transcribe?: ((audio: Uint8Array) => Promise<string>) | null;
-  /** Opens Settings at Providers (where the voice model is chosen) or Permissions (the microphone). */
   onOpenSettings?: (section: 'providers' | 'permissions') => void;
-  /** Selections to send with the next message, as quote chips. */
   quotes?: Array<{ text: string; url: string; title: string }>;
   onRemoveQuote?: (index: number) => void;
-  /** The user's shortcuts, for the `/` launcher. */
   shortcuts?: SavedShortcut[];
-  /** A shortcut or a command picked in the launcher. */
   onLaunch?: (item: LauncherItem) => void;
-  /** No model is set up: nothing can be typed, attached or recorded until one is. */
   noModel?: boolean;
 }) {
   const [text, setText] = useState('');
@@ -238,7 +209,6 @@ export function Composer({
     settings?: 'providers' | 'permissions';
   } | null>(null);
   const [seconds, setSeconds] = useState(0);
-  // The phase is also kept in a ref, so a second press before the microphone opens is seen at once.
   const phase = useRef<VoicePhase>('idle');
   const setPhase = (next: VoicePhase) => {
     phase.current = next;
@@ -246,7 +216,6 @@ export function Composer({
   };
   const recorder = useRef<Recorder | null>(null);
   const alive = useRef(true);
-  /** The microphone page while it is open, with what to do when it closes. */
   const permissionPage = useRef<{ onClosed?: (tabId: number) => void } | null>(null);
   const needsModel = () =>
     setVoiceNotice({
@@ -262,7 +231,6 @@ export function Composer({
     return () => clearInterval(timer);
   }, [voice]);
 
-  // A recording, and the wait for the microphone page, end with the panel.
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -274,10 +242,6 @@ export function Composer({
     };
   }, []);
 
-  /**
-   * Stops the recording and sends it to the voice model chosen now; if none is chosen any more, the recording is
-   * dropped. What was said goes into the input, after what is there, for the user to check and send.
-   */
   const finishRecording = async (): Promise<void> => {
     const current = recorder.current;
     if (!current || phase.current !== 'recording') return;
@@ -301,10 +265,6 @@ export function Composer({
     }
   };
 
-  /**
-   * Starts a recording when nothing else is going on. The first time, the microphone page asks for access, and a
-   * recording starts when it closes with access given.
-   */
   const startRecording = async (retried: boolean): Promise<void> => {
     if (phase.current !== 'idle') return;
     if (!latest.current.transcribe) return needsModel();
@@ -357,16 +317,11 @@ export function Composer({
     }
   };
 
-  /** Voice input: press to record, press again to stop. */
   const pressMic = () => void (phase.current === 'recording' ? finishRecording() : startRecording(false));
 
-  // Callbacks that outlive this render (a recording that ends by itself, the microphone page closing) use what is
-  // current then.
   const latest = useRef({ transcribe, finish: finishRecording, start: startRecording });
   latest.current = { transcribe, finish: finishRecording, start: startRecording };
-  // Files go with a new message; a queued message carries text only.
   const canAttach = !!onAttach && !active && !noModel;
-  // A full message takes no more files until one is removed; a drop or paste then says so.
   const full = files.length >= MAX_FILES;
 
   useEffect(() => {
@@ -379,9 +334,6 @@ export function Composer({
   useEffect(() => {
     const el = input.current;
     if (!el) return;
-    // Empty, the input keeps its minimum height (four lines), so it is the same size when the panel opens and after a
-    // message is sent; the placeholder is not measured. It grows with the text up to half the panel's height, at most
-    // 400 px.
     el.style.height = '';
     if (text) el.style.height = `${Math.min(el.scrollHeight, MAX_INPUT_HEIGHT())}px`;
   }, [text]);
@@ -489,7 +441,6 @@ export function Composer({
             if (!e.target.value.startsWith('/')) setLauncherClosed(false);
           }}
           onPaste={e => {
-            // A pasted image or file becomes an attachment; pasted text stays text.
             if (!canAttach || !e.clipboardData.files.length) return;
             e.preventDefault();
             onAttach?.([...e.clipboardData.files]);
@@ -510,7 +461,6 @@ export function Composer({
               }
             }
             if (slash && e.key === 'Escape') {
-              // Esc closes the launcher; it does not stop a run.
               e.preventDefault();
               e.stopPropagation();
               setLauncherClosed(true);
@@ -518,7 +468,6 @@ export function Composer({
             }
             if (e.key === 'Enter' && !e.shiftKey && !composing) {
               e.preventDefault();
-              // While the agent works, Enter queues the message.
               send();
               return;
             }

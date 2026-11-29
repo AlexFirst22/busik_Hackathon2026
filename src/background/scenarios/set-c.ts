@@ -1,4 +1,3 @@
-// Fixture set C: action.
 import type { Result, Target } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -12,7 +11,6 @@ export function refOf(r: Result, pattern: RegExp): string {
   return ref;
 }
 
-/** Resolve, revalidate and check, as an action would, without dispatching. */
 export async function inspect(ctx: ScenarioContext, target: Target, pointer = true, editable = false) {
   return ctx.session.inspectTarget(target, { pointer, editable, budgetMs: 600 });
 }
@@ -217,8 +215,6 @@ defineScenario({
   },
 });
 
-// Pointer dispatch.
-
 defineScenario({
   id: 'C-2.4-click-once',
   set: 'C',
@@ -237,7 +233,6 @@ defineScenario({
   },
 });
 
-/** Clicks "Save draft" on the hover-swap page and reads what the page saw. */
 async function clickSaveDraft(ctx: ScenarioContext, query: string) {
   const tabId = await ctx.open(`${FIXTURE_ORIGIN}/c-hover-swap.html${query}`);
   const r = await ctx.call('click', { target: { ref: refOf(await ctx.call('snapshot'), /button "Save draft"/) } });
@@ -411,8 +406,6 @@ defineScenario({
     );
   },
 });
-
-// set, type, press.
 
 const TEXT_PAGE = `${FIXTURE_ORIGIN}/c-text.html`;
 
@@ -633,8 +626,6 @@ defineScenario({
   },
 });
 
-// Effect evidence, settle, expect, wait.
-
 const EFFECTS = `${FIXTURE_ORIGIN}/c-effects.html`;
 const signals = (r: Result) => r.receipt?.effect.signals.join(' · ') ?? r.error?.code ?? '';
 
@@ -794,8 +785,6 @@ defineScenario({
     );
   },
 });
-
-// Lifecycle, dialogs, policy layer 2, tabs opened by the page, cancellation.
 
 const NAV_PAGE = `${FIXTURE_ORIGIN}/c-navigation.html`;
 const DENIED_HOST = '127.0.0.1:8787';
@@ -1002,7 +991,6 @@ defineScenario({
       { target: { ref: refOf(snap, /button "Rename me"/) } },
       { signal: early.signal },
     );
-    // A disabled button keeps the actionability wait busy; the cancel arrives during it.
     const during = new AbortController();
     setTimeout(() => during.abort(), 300);
     const start = performance.now();

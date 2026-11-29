@@ -64,13 +64,11 @@ describe('the loop', () => {
     ]);
     const end = await loop.run();
     expect(end).toMatchObject({ status: 'done', outcome: 'success', summary: 'All done.', turns: 2 });
-    // Mutations get observe: 'diff'; the model never sets it.
     expect(layer.calls.map(x => [x.tool, x.args.observe])).toEqual([
       ['snapshot', undefined],
       ['click', 'diff'],
     ]);
     const branch = await activeBranch(c.id);
-    // An intent for each call, before its result.
     const order = branch.map(e =>
       e.type === 'intent'
         ? `intent ${e.toolCallId}`
@@ -107,7 +105,6 @@ describe('the loop', () => {
     const replies = (await activeBranch(c.id)).filter(
       (e): e is EntryOf<'message'> => e.type === 'message' && e.message.role === 'assistant',
     );
-    // The two model replies; done's summary after them is the run's last entry and carries no meta.
     expect(replies.map(e => e.meta?.runStartedAt)).toEqual([startedAt, startedAt, undefined]);
   });
 
@@ -349,7 +346,6 @@ describe('a page prompt dialog left open by a call', () => {
   it('is handed to the user at once, though the agent never tries to answer it', async () => {
     const layer: FakeLayer = new FakeLayer({
       click: () => {
-        // The click opens the page's prompt dialog.
         layer.pending.set(1, [{ kind: 'dialog', detail: 'prompt «What is your name?»' }]);
         return ok(
           'click · [a1] button «Ask my name» · pointer · dispatched\npending dialog: prompt «What is your name?»',
@@ -388,16 +384,13 @@ describe('a page prompt dialog left open by a call', () => {
       tabId: 1,
       details: { reason: 'prompt', site: 'localhost:8787' },
     });
-    // The click is answered with its receipt, the hand-over and what the page shows now.
     const r = await results(c.id);
     expect(r.k).toContain('click · [a1] button «Ask my name»');
     expect(r.k).toContain(
       "they answered the page's prompt dialog themselves and gave the tab back. The dialog is closed",
     );
-    // The dialog line from before the user answered is gone.
     expect(r.k).not.toContain('pending dialog:');
     expect(r.k).toContain('outline after the user answered');
-    // The extension's own probe was refused by the layer; no answer reached the page.
     expect(layer.calls.filter(x => x.tool === 'handle_dialog')).toEqual([
       expect.objectContaining({ args: { tabId: 1, accept: true } }),
     ]);
@@ -405,7 +398,6 @@ describe('a page prompt dialog left open by a call', () => {
   });
 
   it('still hands it over when the user answered the dialog before the call returned', async () => {
-    // The click returns after the user already answered the dialog: the result still names it, the tab has none.
     const layer = new FakeLayer({
       click: () =>
         ok('click · [a1] button «Ask my name» · pointer · dispatched\npending dialog: prompt «What is your name?»', {
@@ -422,7 +414,6 @@ describe('a page prompt dialog left open by a call', () => {
       { host },
     );
     await loop.run();
-    // The run waits for Done in this order too; the card's facts come from the result.
     expect(host.handovers).toHaveLength(1);
     expect(host.handovers[0].details).toMatchObject({ reason: 'prompt', target: 'prompt «What is your name?»' });
     const r = await results(c.id);

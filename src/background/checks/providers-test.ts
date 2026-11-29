@@ -1,7 +1,3 @@
-// Settings → Providers: saving a key lists the models, and a key the provider refuses says so at once. A model is tested
-// when it is added. On a local endpoint (the fixture server is at localhost)
-// adding reads only the model's API, with no chat request; Test models then runs the probes. What the API said is
-// stored as `fromApi`.
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 import { FIXTURE_PROVIDER } from './panel-chat';
@@ -43,14 +39,12 @@ defineCheck({
       await sleep(600);
       const body = async () => ((await options('read')) as unknown as { body: string }).body;
       const saveKey = async (text: string) => {
-        // The fixture endpoint is not a preset, so its key is optional.
         await options('fill', { label: 'API key (if the server needs one)', text });
         await sleep(200);
         await options('click', { label: 'Save key' });
       };
       await saveKey('wrong-key');
       report.keyRefused = await until(async () => (await body()).includes('did not accept this key'));
-      // A saved key cannot be edited, only cleared, before another is typed.
       await options('click', { label: 'Clear key' });
       await sleep(200);
       await saveKey('good-key');

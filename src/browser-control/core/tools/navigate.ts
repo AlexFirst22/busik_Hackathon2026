@@ -1,5 +1,3 @@
-// `navigate` and the navigating actions of `tabs`. Layer 1 of the policy runs here, before any command is sent; layers
-// 3 and 4 run in the tab's NavigationGuard.
 import { LayerError } from '../../protocol/errors';
 import type { NavigateArgs, Observe, TabsArgs } from '../../protocol/schemas';
 import type { TabsData } from '../../protocol/results';
@@ -13,7 +11,6 @@ import { snapshot } from './observe';
 import { sessionTabs } from './tabs';
 import { quote } from '../text';
 
-/** DOMContentLoaded plus network idle, capped at 5 s. */
 const NAVIGATION_BUDGET_MS = 5_000;
 const NAVIGATION_TIMEOUT_MS = 30_000;
 
@@ -25,7 +22,6 @@ function parseUrl(url: string): string {
   }
 }
 
-/** Waits for Chrome's networkIdle lifecycle event of the main frame's next document, or the budget. */
 function trackReadiness(cdp: CdpPort, mainFrameId: () => string, start: number) {
   let idle = false;
   let wake: (() => void) | null = null;
@@ -48,7 +44,6 @@ function trackReadiness(cdp: CdpPort, mainFrameId: () => string, start: number) 
       if (!idle && left > 0) await new Promise<void>(resolve => ((wake = resolve), setTimeout(resolve, left)));
       return idle ? 'network idle' : 'budget';
     },
-    /** Removes the listener; called on every exit, a failed navigation included. */
     dispose: off,
   };
 }
@@ -63,7 +58,6 @@ function policyError(events: PolicyEvent[], currentUrl: string): LayerError {
   });
 }
 
-/** Runs a navigation, waits for readiness, and turns policy events into URL_NOT_ALLOWED. */
 async function runNavigation(
   ctx: ToolContext,
   attachment: TabAttachment,
@@ -88,7 +82,6 @@ async function runNavigation(
     if (failure) {
       const message = failure instanceof Error ? failure.message : String(failure);
       if (/timeout/i.test(message)) throw new LayerError('TIMEOUT', quote(message, 300), { delivered: 'unknown' });
-      // The debugger detached or the tab left the session while it loaded: those errors say more.
       if (failure instanceof LayerError) throw failure;
       throw new LayerError('NAVIGATION_FAILED', `The navigation failed: ${quote(message, 300)}`, {
         delivered: 'unknown',
@@ -100,11 +93,6 @@ async function runNavigation(
   }
 }
 
-/**
- * Returns page state after an action when the request (or the session default) asks for it. The action has already
- * happened: if the page cannot be observed, the result keeps the receipt and reports the failure as `pageError`,
- * never as the call's error, which would say nothing was dispatched.
- */
 export async function withPageState(
   ctx: ToolContext,
   observe: Observe | undefined,
@@ -114,7 +102,6 @@ export async function withPageState(
   if (mode === 'none') return outcome;
   let snap: ToolOutcome;
   try {
-    // A dialog the action opened blocks the renderer: a capture would only time out.
     const dialog = ctx.tab().pending.find(m => m.kind === 'dialog');
     if (dialog) {
       throw new LayerError('MODAL_PENDING', `A dialog is open: ${dialog.detail}. Use handle_dialog, then observe.`);
@@ -140,7 +127,6 @@ export async function navigate(ctx: ToolContext, args: NavigateArgs): Promise<To
   const allowed = ctx.controller.allowedFor(tab.tabId);
   const timeout = args.timeoutMs ?? NAVIGATION_TIMEOUT_MS;
   let target: string;
-  // Layer 1: the destination is checked before any command is sent.
   if (args.url) {
     target = parseUrl(args.url);
     if (!allowed(target)) throw new LayerError('URL_NOT_ALLOWED', `${quote(target)} is not allowed. Nothing was sent.`);
@@ -183,12 +169,6 @@ export async function navigate(ctx: ToolContext, args: NavigateArgs): Promise<To
   });
 }
 
-/**
- * `navigate` with a URL from a page the debugger cannot attach to (chrome://, the Web Store): the URL is loaded
- * through chrome.tabs, and the tab is attached once it has loaded. Layer 1 has checked the URL; layer 3 cannot pause
- * the first request or its redirects, since no debugger is attached yet, so the address the tab ends on is checked
- * after the load, as layer 4 does (a known gap).
- */
 async function navigateFromRestricted(
   ctx: ToolContext,
   args: NavigateArgs,
@@ -229,14 +209,11 @@ async function navigateFromRestricted(
   });
 }
 
-/** `tabs open`: the tab starts blank and is attached before its first request, so layer 3 covers it from the start. */
 export async function openTab(ctx: ToolContext, args: TabsArgs): Promise<ToolOutcome<TabsData & { opened: number }>> {
   const url = args.url ? parseUrl(args.url) : SAFE_URL;
-  // Layer 1: the new tab belongs to this session only, so its policy decides.
   if (!allows(ctx.session.urlPolicy, url)) {
     throw new LayerError('URL_NOT_ALLOWED', `${quote(url)} is not allowed. No tab was opened.`);
   }
-  // In the background unless the host shows it, next to the tab the session works in.
   const tab = await ctx.controller.host.tabs.open(SAFE_URL, {
     active: await ctx.session.shouldReveal(null),
     openerTabId: ctx.session.activeTabId ?? undefined,
@@ -260,8 +237,6 @@ export async function closeTab(ctx: ToolContext, args: TabsArgs): Promise<ToolOu
     throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session`);
   }
   await ctx.controller.host.tabs.close(tabId);
-  // Released, not only forgotten: a tab that stays open (its page asked "Leave site?" and the user stayed) must not
-  // keep the debugger when no session holds it.
   await ctx.session.unshareTab(tabId);
   const data = await sessionTabs(ctx);
   return { data, lines: [`tabs close · tab ${tabId}`] };

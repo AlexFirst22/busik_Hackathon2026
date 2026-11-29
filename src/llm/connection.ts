@@ -1,5 +1,3 @@
-// Test models and model lists for the Models page. Called from the options page directly: the page needs no
-// worker command.
 import { AwsClient } from 'aws4fetch';
 import {
   CHAT_COMPLETIONS_KINDS,
@@ -22,33 +20,23 @@ import type { WireEffort } from './catalogue';
 
 export interface ConnectionResult {
   ok: boolean;
-  /** The model answered the one-tool request with a call to that tool. */
   toolCalling: boolean;
   error?: string;
-  /** A local server refused the extension's origin: show the OLLAMA_ORIGINS or CORS fix. */
   originRefused?: boolean;
   ms: number;
-  /** What the probes learnt, stored as the entry's `tested`; absent when they learnt nothing. */
   tested?: Omit<LearntFacts, 'at'>;
 }
 
-/** What the probes are asked to find out, beyond tool calling. */
 export interface ProbeAsk {
-  /** Whether the model reasons, when no source said; `undefined` when unknown. */
   reasons?: boolean;
-  /** Whether None is accepted is still unknown: run the None probe for a model that reasons. */
   none?: boolean;
-  /** None's value on the wire, through the row's map (`minimal` for GPT-5); `none` otherwise. */
   noneWire?: WireEffort;
-  /** The model's vision is a guess: run the image probe. */
   image?: boolean;
 }
 
-/** The tool probe's reply was cut short before a tool call. */
 export const CUT_SHORT =
   'The reply was cut short before the model called the test tool; nothing was changed. Test again.';
 
-/** An 8 by 8 pixel red square, for the image probe. */
 const PROBE_IMAGE =
   'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO4YGCAFTEMLQkA2ntMAeuWKpoAAAAASUVORK5CYII=';
 
@@ -64,25 +52,14 @@ const PROBE_TOOL = {
   },
 };
 
-/**
- * The kinds the effort probe runs on: the chat-completions kinds, whose servers may take or refuse the field, and
- * Bedrock, where the vendor's row describes the model at its vendor while Bedrock and the SDK decide what reaches it.
- * On the Anthropic, OpenAI and Gemini cards the model's API or the SDK answers instead.
- */
 const EFFORT_PROBE_KINDS: readonly ProviderKind[] = [...CHAT_COMPLETIONS_KINDS, 'bedrock'];
 
-/**
- * Sends one request with one tool and checks that the reply is a call to it; then the probes, each one short request
- * without the run's fallback: the effort probe on the kinds above, the None probe and the image probe when `ask` says
- * the fact is unknown.
- */
 export async function testConnection(
   spec: ModelSpec,
   options: CreateModelOptions = {},
   ask: ProbeAsk = {},
 ): Promise<ConnectionResult> {
   const probe: TurnRequest = {
-    // Room for a model that reasons by default to think before it calls the tool.
     chat: createModel({ ...spec, maxOutputTokens: 1024 }, options),
     system: 'You are testing a tool connection. Call the tool report_status with status "ok". Do not write text.',
     messages: [{ role: 'user', content: 'Call report_status now.' }],
@@ -101,8 +78,6 @@ export async function testConnection(
     };
   }
   const toolCalling = result.toolCalls.some(c => c.toolName === 'report_status' && !c.invalid);
-  // A reply cut short before any tool call says nothing about tool calling: the model may have spent its output on
-  // reasoning. Reported as a failed test, so nothing is stored and a model that worked keeps working.
   if (!toolCalling && result.finish === 'length') {
     return { ok: false, toolCalling: false, error: CUT_SHORT, ms: result.durationMs };
   }
@@ -110,9 +85,6 @@ export async function testConnection(
   const once = (request: Partial<TurnRequest>) => streamTurn({ ...probe, ...request, fallback: false });
   const refused = (r: TurnResult) => !!r.error && refusesReasoning(r.error.status, r.error.message);
 
-  // The effort probe: Low, then Medium, then High, to the first accepted. "Reasons: no" when all are refused, since a
-  // model can refuse one level and take another, or when the SDK drops the option itself, which it decides by model and
-  // not by level; reasoning tokens in an accepted reply mean it reasons.
   if (EFFORT_PROBE_KINDS.includes(spec.kind)) {
     let allRefused = true;
     for (const level of ['low', 'medium', 'high'] as const) {
@@ -126,14 +98,12 @@ export async function testConnection(
     if (allRefused) tested.reasons = false;
   }
 
-  // The None probe: None itself, not through the send rule; it counts only if the value reached the wire.
   if (ask.none && (tested.reasons ?? ask.reasons) === true) {
     const r = await once({ reasoning: ask.noneWire ?? 'none' });
     if (refused(r)) tested.acceptsNone = false;
     else if (!r.error && !r.reasoningIgnored) tested.acceptsNone = true;
   }
 
-  // The image probe, for a model whose vision is a guess.
   if (ask.image) {
     const r = await once({
       tools: undefined,
@@ -156,19 +126,12 @@ export async function testConnection(
 }
 
 export interface ModelList {
-  /** The models the agent can likely use, newest first where the list gives a date. */
   models: string[];
-  /** The rest, behind "Show all": deprecated, or not a chat model the agent can use. */
   hidden: string[];
 }
 
 type ListEntry = Record<string, unknown>;
 
-/**
- * Whether a listed model is hidden: its vendor marks it deprecated, its entry says the agent cannot use it, or its name
- * is a specialist model's. Each field is read only where a vendor sends it. Bedrock runs a model by its own id only
- * when it lists ON_DEMAND; the others run through an inference profile or provisioned throughput.
- */
 function hiddenEntry(name: string, m: ListEntry): boolean {
   const deprecated =
     !!m.shutdown_date || !!m.expiration_date || (typeof m.lifecycle === 'string' && m.lifecycle !== 'active');
@@ -196,10 +159,6 @@ interface BedrockProfile {
   models?: Array<{ modelArn?: string }>;
 }
 
-/**
- * A signed GET to the Bedrock control plane of the card's region, with the card's key; throws with AWS's message, the
- * key hidden, when the request fails.
- */
 export function bedrockRequest(
   spec: Pick<ModelSpec, 'apiKey' | 'baseUrl'>,
   fetchFn: typeof fetch,
@@ -236,7 +195,6 @@ export function bedrockRequest(
       const reason = typeof text === 'string' ? text : response.statusText;
       throw Object.assign(new Error(`${response.status} ${reason}`.trim()), {
         status: response.status,
-        // An AWS 403 is a refused key or a missing permission, never the browser's origin.
         originRefused: false,
       });
     }
@@ -244,12 +202,6 @@ export function bedrockRequest(
   };
 }
 
-/**
- * Bedrock's text models, from ListFoundationModels, and the inference profiles that run them, from
- * ListInferenceProfiles. Most newer models run only through a profile (`global.` or a geography such as `apac.`), so
- * each profile is listed before its model, and a model Bedrock does not run on demand by its own id is hidden. A key
- * that may not list the profiles still gets the models.
- */
 async function bedrockEntries(
   spec: Pick<ModelSpec, 'apiKey' | 'baseUrl'>,
   fetchFn: typeof fetch,
@@ -266,14 +218,12 @@ async function bedrockEntries(
   });
   const lifecycle = (model: BedrockModel) => {
     const status = model.modelLifecycle?.status;
-    // ACTIVE or LEGACY.
     return typeof status === 'string' ? { lifecycle: status.toLowerCase() } : {};
   };
 
   const profiles: BedrockProfile[] = [];
   try {
     let token: string | undefined;
-    // A few pages at most: a region has tens of system-defined profiles.
     for (let page = 0; page < 10; page++) {
       const query = `?typeEquals=SYSTEM_DEFINED&maxResults=1000${token ? `&nextToken=${encodeURIComponent(token)}` : ''}`;
       const body = await get(`/inference-profiles${query}`);
@@ -304,7 +254,6 @@ async function bedrockEntries(
   return entries;
 }
 
-/** The models a provider lists, split into the likely and the hidden. Throws with the server's message when the request fails. */
 export async function listModels(
   spec: Pick<ModelSpec, 'kind' | 'apiKey' | 'baseUrl'>,
   fetchFn: typeof fetch = fetch,
@@ -317,7 +266,6 @@ export async function listModels(
       throw Object.assign(new Error(`Could not reach ${new URL(url).host}`), { originRefused: isOriginRefused(error) });
     }
     if (!response.ok) {
-      // The provider's own reason when its body has one (`{ error: { message } }`), else the status line.
       const body = (await response.json().catch(() => null)) as { error?: { message?: unknown } } | null;
       const reason = typeof body?.error?.message === 'string' ? body.error.message : response.statusText;
       throw Object.assign(new Error(`${response.status} ${reason}`.trim()), {
@@ -341,8 +289,6 @@ export async function listModels(
     case 'gemini': {
       const base = spec.baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
       const body = await get(`${base}/models?pageSize=200`, { 'x-goog-api-key': spec.apiKey ?? '' });
-      // No release date: Gemini's own models first, newest version first (`gemini-3.8-flash` before
-      // `gemini-2.5-flash`, an unversioned `-latest` alias above them), then the others (Gemma) by name.
       const gemini = (name: string) => name.startsWith('gemini-');
       const version = (name: string) => Number(/-(\d+(?:\.\d+)?)/.exec(name)?.[1] ?? Infinity);
       entries = ((body.models as ListEntry[]) ?? [])
@@ -376,8 +322,6 @@ export async function listModels(
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     }
   }
-  // Newest first where the list gives a date (OpenAI, Anthropic, OpenRouter and most OpenAI-compatible servers);
-  // a model without one keeps its place after them. Gemini's list is by name instead, and Ollama's keeps its order.
   const released = (m: ListEntry) =>
     typeof m.created === 'number'
       ? m.created * 1000
@@ -391,18 +335,11 @@ export async function listModels(
   return list;
 }
 
-/** What a local server says of a model's window: the number, and whether it is the window the server has loaded. */
 export interface DetectedContext {
   window?: number;
   loaded: boolean;
 }
 
-/**
- * The context window a local server reports for a model (WebBrain's table): the window it loaded, from Ollama's
- * `/api/ps` or LM Studio's `/api/v0/models` (`loaded_context_length`); else, for Ollama, what it would load, from
- * `/api/show`. Undefined when the server does not answer, so what was stored before is kept. A loaded window is the
- * model's window; any other number only lowers it.
- */
 export async function detectContext(
   spec: Pick<ModelSpec, 'kind' | 'baseUrl' | 'modelName'>,
   fetchFn: typeof fetch = fetch,
@@ -426,7 +363,6 @@ export async function detectContext(
     if (positive(loaded?.context_length)) return { window: loaded!.context_length, loaded: true };
     const show = await json(`${root}/api/show`, { method: 'POST', body: JSON.stringify({ model: spec.modelName }) });
     if (!show) return { loaded: false };
-    // A num_ctx in the model's parameters is what the server loads; otherwise the model's own maximum.
     const numCtx = /(?:^|\n)\s*num_ctx\s+(\d+)/.exec(String(show.parameters ?? ''))?.[1];
     if (numCtx) return { window: Number(numCtx), loaded: false };
     const info = (show.model_info ?? {}) as Record<string, unknown>;

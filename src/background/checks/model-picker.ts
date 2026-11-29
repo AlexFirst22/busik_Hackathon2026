@@ -1,7 +1,3 @@
-// The model picker with its effort row, and the effort beside the default model on Settings → Providers. The row
-// follows the chosen model's capability, a pill writes the pair and the settings, choosing a model keeps the effort,
-// the button names the effort of a model that reasons, the line under the row shows during a run, and the select on
-// Providers writes the setting. Captures the open menu.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -51,13 +47,12 @@ defineCheck({
     const button = async () => (await panel(id, 'read')).buttons?.find(b => b?.startsWith('Model: ')) ?? '';
     const pick = (v: string) => panel(id, 'select', { label: 'Model', value: v });
     const pills = async () => {
-      await pick('open'); // opens the menu; no item has this value
+      await pick('open');
       await sleep(100);
       return ((await panel(id, 'read')) as unknown as { pills: string[] }).pills;
     };
     let image = '';
     try {
-      // A new chat: the pair made from the settings, Low for a model that reasons.
       report.button = await button();
       report.optionalPills = (await pills()).join(' ');
       image = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
@@ -65,7 +60,6 @@ defineCheck({
       await sleep(300);
       report.pillWritesSettings = (await settings()).reasoning === 'high';
       report.buttonHigh = await button();
-      // Choosing a model keeps the effort; the row follows the model.
       await pick(value('o3'));
       await sleep(300);
       report.alwaysPills = (await pills()).join(' ');
@@ -75,17 +69,15 @@ defineCheck({
       report.nonePills = (await pills()).join(' ');
       report.buttonGpt4o = await button();
       report.modelWritesSettings = (await settings()).defaultModel.model === 'gpt-4o';
-      // On a model that cannot stop, a stored None shows as Low; pressing Low stores Low.
       await pick(value('fixture-model'));
       await sleep(300);
       await pick('none');
       await sleep(200);
-      await pick(value('o3')); // keeps None, shown as Low
+      await pick(value('o3'));
       await sleep(300);
       await pick('low');
       await sleep(300);
       report.lowOnAlwaysStored = (await settings()).reasoning === 'low';
-      // A narrow panel: the open menu and its pills stay inside it, at about 200 CSS px (a panel at 200% zoom).
       const wide = (await chrome.tabs.get(view.id!)).width ?? 1280;
       await chrome.tabs.setZoom(view.id!, Math.max(1, wide / 200));
       await sleep(400);
@@ -100,14 +92,12 @@ defineCheck({
       await sleep(300);
       await pick('none');
       await sleep(300);
-      // The first message carries the draft pair: None on a model that takes it is sent as none.
       await fetch(`${LLM}/reset`, { method: 'POST' });
       await scriptReplies([{ text: 'At None.' }]);
       await panel(id, 'type-send', { text: 'Hello' });
       await waitForText(id, 'At None.');
       const sent = (await (await fetch(`${LLM}/requests`)).json()) as Array<{ reasoning_effort?: string }>;
       report.firstSendNone = sent[0]?.reasoning_effort === 'none';
-      // In a conversation a pill writes the live pair and the settings.
       await sleep(500);
       await pick('medium');
       await sleep(400);
@@ -116,13 +106,12 @@ defineCheck({
       const key = `nb.live.${scope?.tabs[id]?.conversationId}`;
       const live = (await chrome.storage.session.get(key))[key] as { reasoning: string } | undefined;
       report.pillWritesPair = live?.reasoning === 'medium' && (await settings()).reasoning === 'medium';
-      // Escape stops a run when the focus is outside a menu, even with the + menu left open.
       await scriptReplies([{ text: 'Never shown.', delayMs: 4000 }]);
       await panel(id, 'type-send', { text: 'Long task' });
       await sleep(400);
       await panel(id, 'click', { label: 'Add' });
       await sleep(150);
-      await panel(id, 'key', { key: '/', ctrl: true }); // focuses the input
+      await panel(id, 'key', { key: '/', ctrl: true });
       await panel(id, 'key', { key: 'Escape' });
       report.escapeStops = /Stopped/.test(
         await (async () => {
@@ -134,7 +123,6 @@ defineCheck({
           return '';
         })(),
       );
-      // During a run the row says when a change applies.
       await scriptReplies([{ text: 'Slow.', delayMs: 2500 }]);
       await panel(id, 'type-send', { text: 'Take your time' });
       await sleep(500);
@@ -147,7 +135,6 @@ defineCheck({
       await chrome.tabs.remove(page.id!).catch(() => undefined);
     }
 
-    // Settings → Providers: the effort beside the default model writes the setting, only for a model that takes one.
     const providersTab = await chrome.tabs.create({
       url: chrome.runtime.getURL('/options.html#providers'),
       active: true,

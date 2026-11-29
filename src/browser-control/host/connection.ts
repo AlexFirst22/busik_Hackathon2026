@@ -1,5 +1,3 @@
-// One attached tab: the Puppeteer connection, the raw command channel with per-command timeouts,
-// event fan-out keyed by (tabId, sessionId), and detach handling.
 import { LayerError } from '../protocol/errors';
 import type { Attacher, CdpPort, DetachInfo, PagePort, SessionId, TabAttachment, TopologyPort } from '../core/ports';
 import { DEFAULT_COMMAND_TIMEOUT_MS, normalizeSessionId, sendRaw } from './cdp-session';
@@ -10,7 +8,6 @@ import { PuppeteerPagePort } from './page-port';
 
 type EventHandler = (params: unknown, sessionId: SessionId) => void;
 
-/** Pages the debugger cannot attach to (restricted pages). */
 export function isRestrictedUrl(url: string): boolean {
   const u = url.trim().toLowerCase();
   return (
@@ -63,11 +60,9 @@ export class ChromeTabConnection implements TabAttachment {
   readonly topology: TopologyPort;
   readonly page: PagePort;
   #detached: DetachInfo | null = null;
-  /** Puppeteer is disconnected once: a second disconnect detaches again, and Chrome's refusal goes uncaught. */
   #disconnected = false;
   #detachHandlers = new Set<(info: DetachInfo) => void>();
   #rejectDetached!: (error: Error) => void;
-  /** Settles (rejects) when the tab detaches; raced against every pending command. */
   readonly #detachedSignal: Promise<never>;
   #handlers = new Map<string, Set<{ handler: EventHandler; sessionId: SessionId; scoped: boolean }>>();
 
@@ -94,9 +89,6 @@ export class ChromeTabConnection implements TabAttachment {
     let puppeteer: PuppeteerConnection;
     try {
       puppeteer = await connectTab(tabId).catch(async error => {
-        // This extension's debugger is still on the tab though no connection here knows it: the service worker
-        // restarted while the tab was attached. Detach it and attach again. Another client's debugger cannot be
-        // detached from here, and the second attempt then fails with the same error.
         if (!/already attached/i.test(error instanceof Error ? error.message : String(error))) throw error;
         await chrome.debugger.detach({ tabId }).catch(() => undefined);
         return connectTab(tabId);
@@ -110,14 +102,12 @@ export class ChromeTabConnection implements TabAttachment {
     }
     const connection = new ChromeTabConnection(tabId, puppeteer);
     connections.set(tabId, connection);
-    // The operated tab may sit in a window the user is not in; keep the page behaving as focused.
     await connection.cdp
       .send(undefined, 'Emulation.setFocusEmulationEnabled', { enabled: true })
       .catch(() => undefined);
     return connection;
   }
 
-  /** Puppeteer's page, for diagnostics in the test extension's checks only. The layer never uses it. */
   get diagnosticPage(): unknown {
     return this.puppeteer.page;
   }
@@ -174,7 +164,6 @@ export class ChromeTabConnection implements TabAttachment {
         console.error('[browser-control] detach handler failed', error);
       }
     }
-    // Let Puppeteer drop its state, unless close() already did.
     void this.#disconnect().catch(() => undefined);
   }
 

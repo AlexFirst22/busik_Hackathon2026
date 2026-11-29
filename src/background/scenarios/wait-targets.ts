@@ -1,5 +1,3 @@
-// Scenarios for waits on semantic targets and cancelled waits. Each reproduces a reported case in Chrome and checks it
-// is closed; controller.test.ts covers the cancelled wait with mocked attachments as well.
 import type { Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineScenario, outcome } from './registry';
@@ -17,7 +15,6 @@ defineScenario({
   async run(ctx) {
     await ctx.open(PAGE);
     const start = await ctx.call('click', { target: { role: 'button', name: 'Start' } });
-    // A capture just before the wait: the page then changes without an action, within the 2 s a capture is reused.
     const snap = await ctx.call('snapshot');
     const before = snap.text.includes('"Continue"');
     const t0 = performance.now();
@@ -71,7 +68,6 @@ defineScenario({
     const first = ctx.session.call('wait', { url: '/never', timeoutMs: 4_000 }, { signal: polling.signal });
     await sleep(300);
     polling.abort();
-    // Queued behind the first call on the tab's lock: it runs as soon as the cancelled wait lets go.
     const next = await ctx.call('wait', { text: 'Wait targets', timeoutMs: 1_000 });
     const nextMs = Math.round(performance.now() - t0);
     const polled = await first;

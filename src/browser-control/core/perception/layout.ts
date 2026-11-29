@@ -1,8 +1,3 @@
-// Perception tier 2: DOMSnapshot.captureSnapshot decoded and joined with the accessibility tree.
-// It finds what the accessibility tree leaves out (a clickable div is a nameless generic node there) and gives
-// geometry to the window and the budget. Live input values in the snapshot are never printed.
-
-/** The computed styles requested, in this order (about ten). */
 export const LAYOUT_STYLES = [
   'display',
   'visibility',
@@ -69,9 +64,7 @@ export interface LayoutNode {
   parent: number;
   tag: string;
   attrs: Record<string, string>;
-  /** Document coordinates in CSS pixels; null when the node has no layout box. */
   bounds: Rect | null;
-  /** The client rect (inside the border), relative to the border box; null without a box. */
   client: Rect | null;
   styles: Record<string, string>;
   clickable: boolean;
@@ -88,36 +81,17 @@ export interface LayoutDocument {
   contentHeight: number;
   byIndex: LayoutNode[];
   byBackendId: Map<number, LayoutNode>;
-  /** Snapshot index of each child document's owner element, by the child document's position in the snapshot. */
   ownerOfDocument: Map<number, number>;
-  /** The text digest of an element: text nodes concatenated as they are. */
   digest(index: number, max?: number): string;
-  /**
-   * The element's text for display: text nodes joined with spaces, whitespace collapsed, without the content of
-   * selects, textareas and options.
-   */
   text(index: number, max?: number): string;
 }
 
-/**
- * Whitespace collapsed, first `max` characters: the form of display text, and of the text digest, which `digestOf`
- * below builds node by node as the probe does.
- */
 export function digestText(raw: string, max = 80): string {
   return raw.replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-/**
- * Elements whose content never appears in display text (names, descriptions), with `role=option`: a select's or a
- * listbox's options and a textarea's text can be secrets.
- */
 const UNQUOTED = new Set(['select', 'textarea', 'datalist', 'option', 'optgroup']);
 
-/**
- * Decodes every document of a snapshot. `scale` is the device pixels per CSS pixel: the snapshot gives bounds, scroll
- * offsets and content sizes in device pixels, and they are converted here, so everything decoded is in CSS pixels
- * (client and scroll rects already are).
- */
 export function decodeSnapshot(snapshot: RawSnapshot, scale = 1): LayoutDocument[] {
   const css = (rect: Rect | undefined): Rect | null =>
     !rect ? null : scale === 1 ? rect : [rect[0] / scale, rect[1] / scale, rect[2] / scale, rect[3] / scale];
@@ -135,18 +109,8 @@ export function decodeSnapshot(snapshot: RawSnapshot, scale = 1): LayoutDocument
     const layoutOf = new Map<number, number>();
     doc.layout.nodeIndex.forEach((nodeIndex, i) => layoutOf.set(nodeIndex, i));
 
-    // The snapshot is Chrome's flat tree: a shadow host's children are its shadow tree's nodes, and nodes slotted
-    // into it sit under their slot. `shadowRootType` marks every node inside a shadow tree. The text of an element is
-    // the text of its own tree, as a TreeWalker in the page gives it (the probe's `textDigest`): a text node counts
-    // when it is inside a shadow tree exactly if the element is, so shadow content under a light element is left
-    // out and the text slotted into it is kept. A template's content (a document fragment) is skipped. Limit: a
-    // shadow tree nested in another cannot be told from its host's tree, and is read with it.
     const inShadow = new Set(n.shadowRootType?.index ?? []);
     const ownTree = (i: number) => children[i].filter(c => type[c] !== 11);
-    /**
-     * The text digest, with the probe's algorithm (`textDigest`): text nodes are added in tree order and whitespace is
-     * collapsed as they are added, until more than `max` characters are held.
-     */
     const digestOf = (root: number, max: number): string => {
       let out = '';
       const own = inShadow.has(root);
@@ -172,8 +136,6 @@ export function decodeSnapshot(snapshot: RawSnapshot, scale = 1): LayoutDocument
           for (const c of kids) if (!textCache.has(key(c))) stack.push([c, false]);
           continue;
         }
-        // Display text leaves out what a select, a textarea or an option holds: option labels and field content can be
-        // secrets, and the outline masks or leaves them out. The digest keeps them, as the probe's does.
         if (separator && (UNQUOTED.has(str(n.nodeName?.[i]).toLowerCase()) || byIndex[i]?.attrs.role === 'option')) {
           textCache.set(key(i), '');
           continue;
@@ -195,7 +157,6 @@ export function decodeSnapshot(snapshot: RawSnapshot, scale = 1): LayoutDocument
     const byBackendId = new Map<number, LayoutNode>();
     for (let i = 0; i < count; i++) {
       if (type[i] === 3) {
-        // Text nodes are indexed for document order and containment; they are never actionable.
         const text: LayoutNode = {
           index: i,
           backendNodeId: n.backendNodeId?.[i] ?? 0,
@@ -280,11 +241,6 @@ export function isRendered(node: LayoutNode): boolean {
 
 const NATIVE_CONTROLS = new Set(['button', 'select', 'textarea', 'summary']);
 
-/**
- * What a layout ref's name can come from besides its text: the `aria-label`, `aria-labelledby` and `title` attributes
- * as written, and the text digests of a field's labels, sorted. One definition, shared with the probe's `nameSources`;
- * fields separated by U+001F.
- */
 export function nameSources(doc: LayoutDocument, node: LayoutNode): string {
   const attrs = ['aria-label', 'aria-labelledby', 'title'].map(a => node.attrs[a] ?? '');
   const labelled = ['input', 'select', 'textarea'].includes(node.tag)
@@ -295,16 +251,13 @@ export function nameSources(doc: LayoutDocument, node: LayoutNode): string {
   return [...attrs, ...labelled].join('\u001f');
 }
 
-/** A native control or a link: these have accessibility roles and are found by tier 1 when rendered. */
 export function isNativeControl(node: LayoutNode): boolean {
   if (NATIVE_CONTROLS.has(node.tag)) return true;
   if (node.tag === 'a' && 'href' in node.attrs) return true;
   return node.tag === 'input' && node.attrs.type !== 'hidden';
 }
 
-/** The layout signals for one node: why it looks actionable, or null. */
 export function layoutSignal(node: LayoutNode, parent: LayoutNode | undefined): string | null {
-  // A label acts through its control, which is listed itself (a hidden one is promoted onto the label).
   if (node.tag === 'body' || node.tag === 'html' || node.tag === 'label') return null;
   if (isNativeControl(node)) return 'native control';
   if ('contenteditable' in node.attrs && node.attrs.contenteditable !== 'false') return 'contenteditable';
@@ -316,7 +269,6 @@ export function layoutSignal(node: LayoutNode, parent: LayoutNode | undefined): 
   return null;
 }
 
-/** The role shown for a layout-only node: from its tag, or what it does. */
 export function layoutRole(node: LayoutNode, signal: string): string {
   if (signal === 'scrollable') return 'scrollable';
   if (node.tag === 'input')
@@ -328,7 +280,6 @@ export function layoutRole(node: LayoutNode, signal: string): string {
   return 'clickable';
 }
 
-/** A short element description when a layout node has no text: tag, id and first classes. */
 export function layoutHint(node: LayoutNode): string {
   let out = node.tag;
   if (node.attrs.id) out += `#${node.attrs.id}`;
@@ -337,7 +288,6 @@ export function layoutHint(node: LayoutNode): string {
   return out;
 }
 
-/** The labels of an input: a wrapping label, or labels whose `for` names its id. */
 export function labelsOf(doc: LayoutDocument, input: LayoutNode): LayoutNode[] {
   const out: LayoutNode[] = [];
   for (let p = doc.byIndex[input.parent]; p; p = doc.byIndex[p.parent]) {

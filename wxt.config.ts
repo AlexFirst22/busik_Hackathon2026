@@ -7,16 +7,9 @@ import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
 import { permissionLists } from './src/ui/manifest-permissions';
 
-// The autorun build (fixtures/autorun.mjs) keeps the optional permissions required, unless it is asked to build with the
-// product's lists (WXT_PRODUCT_PERMISSIONS), to check the features without them.
 const autorun = !!process.env.WXT_AUTORUN_URL;
 const productPermissions = !autorun || !!process.env.WXT_PRODUCT_PERMISSIONS;
 
-/**
- * The layer's test harness (src/background: the checks, the scenarios and their messages) is for autorun builds: in
- * every other build its entry loads as an empty module, so the product's worker neither ships nor starts it. Done at
- * load, after every alias, so no alias order can let it through.
- */
 const noTestHarness = (): Plugin => ({
   name: 'migra-perun:no-test-harness',
   enforce: 'pre',
@@ -27,14 +20,12 @@ const noTestHarness = (): Plugin => ({
 
 export default defineConfig({
   imports: false,
-  // Unattended development builds (fixtures/autorun.mjs) go elsewhere, so dist/ stays a normal build.
   outDir: !autorun ? 'dist' : productPermissions ? '.output/autorun-product' : '.output/autorun',
   outDirTemplate: '',
   alias: {
     '@src': 'src',
   },
   manifest: {
-    // The name, description and the strings Chrome shows itself follow Chrome's language (public/_locales).
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     default_locale: 'en',
@@ -47,7 +38,6 @@ export default defineConfig({
       'open-panel': { suggested_key: { default: 'Alt+Shift+N' }, description: '__MSG_commandOpenPanel__' },
     },
   },
-  // `pnpm zip` packs dist/ into dist-zip/, outside the folder Chrome loads.
   zip: {
     artifactTemplate: '../dist-zip/{{name}}-{{version}}.zip',
     exclude: ['**/*.map'],
@@ -55,13 +45,11 @@ export default defineConfig({
   hooks: {
     'zip:extension:start': () => mkdir('dist-zip', { recursive: true }).then(() => {}),
     'config:resolved': wxt => {
-      // WXT 0.21.4 still installs Unimport's Vite plugin with imports: false; clear its presets.
       wxt.config.imports.presets = [];
       wxt.config.imports.imports = [];
     },
     'build:manifestGenerated': (_wxt, manifest) => {
       if (manifest.background) (manifest.background as { type?: string }).type = 'module';
-      // No panel by default: the worker enables it per tab with a path.
       delete (manifest as { side_panel?: unknown }).side_panel;
     },
   },
@@ -69,7 +57,6 @@ export default defineConfig({
     plugins: [react(), ...(autorun ? [] : [noTestHarness()])],
     resolve: {
       alias: {
-        // puppeteer-core 25 imports @puppeteer/browsers for the `channel` option, which is never used here.
         '@puppeteer/browsers': resolve(import.meta.dirname, 'src/browser-control/host/puppeteer-browsers-stub.ts'),
       },
       conditions: ['browser', 'module', 'import', 'default'],

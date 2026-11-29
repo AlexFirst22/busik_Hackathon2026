@@ -1,7 +1,3 @@
-// `fill_form`: set several fields in order, one receipt per field, stopping at the first error;
-// then optionally activate a submit control. Each field goes through `set`, so its mechanism, read-back and the
-// confirmation gate are the same as for a single `set`. An expectation is checked after the last action (the submit
-// control's click, or else the last field's `set`) and reported in that action's receipt.
 import { hintFor, isLayerError, LayerError } from '../../protocol/errors';
 import type { FillFormArgs } from '../../protocol/schemas';
 import type { ActionReceipt } from '../../protocol/results';
@@ -13,7 +9,6 @@ import { set } from './text';
 
 export interface FillData {
   receipts: ActionReceipt[];
-  /** Index of the field that failed, when one did. */
   failedAt?: number;
   submitted: boolean;
 }
@@ -28,7 +23,6 @@ export async function fillForm(ctx: ToolContext, args: FillFormArgs): Promise<To
         target: field.target,
         value: field.value,
         intent: args.intent,
-        // The call's expectation is checked after its last action: the submit control, or else the last field.
         expect: !args.submit && i === args.fields.length - 1 ? args.expect : undefined,
         observe: 'none',
         timeoutMs: args.timeoutMs,
@@ -39,8 +33,6 @@ export async function fillForm(ctx: ToolContext, args: FillFormArgs): Promise<To
       const delivered = set ? true : isLayerError(error) ? error.delivered : 'unknown';
       const code = isLayerError(error) ? error.code : 'INTERNAL';
       const message = error instanceof Error ? error.message : String(error);
-      // The hint is for the whole call. The failed field's own hint may say a retry is safe, which is true
-      // of that field alone; once an earlier field was set, repeating the call would set it again.
       const hint = set
         ? `${i === 1 ? 'Field 1 is' : `Fields 1 to ${i} are`} already set, so do not repeat the whole call: take a new snapshot and continue from field ${i + 1}. ${hintFor(code, true)}`
         : isLayerError(error)

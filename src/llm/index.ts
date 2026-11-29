@@ -1,5 +1,3 @@
-// Providers, model profiles, usage, retries and overflow detection.
-// Knows nothing about browsers.
 export * from './providers';
 export * from './errors';
 export * from './overflow';

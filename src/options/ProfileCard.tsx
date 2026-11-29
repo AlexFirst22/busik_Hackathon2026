@@ -1,5 +1,3 @@
-// Settings → Data → Saved personal data: what the user agreed to keep from Migra Perun's forms, with Delete for each
-// answer and for all of them. The data stays in chrome.storage.local on this computer.
 import { Button } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';

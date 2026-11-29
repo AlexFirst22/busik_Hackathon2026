@@ -1,5 +1,3 @@
-// Fixture set F: the agent loop. The scripted model drives the real layer on fixture pages,
-// through the same loop and the same kind of session the extension's runs use, with no network and no randomness.
 import { AgentLoop } from '@src/agent/loop';
 import type { LoopEnd, LoopOptions } from '@src/agent/loop';
 import { agentSystemPrompt } from '@src/agent/prompt';
@@ -23,13 +21,10 @@ export interface AgentRun {
   scripted: ScriptedModel;
   session: Session;
   tabId: number;
-  /** The text of each tool result, by call ID. */
   results: Record<string, string>;
-  /** The page's text when the run ended, read before the session let go of the tab. */
   pageText: string;
 }
 
-/** The text of the newest tool result in a request, and every ref line in it. */
 export function lastToolText(call: ScriptedCall): string {
   for (let i = call.prompt.length - 1; i >= 0; i--) {
     const m = call.prompt[i] as { role: string; content: Array<{ type: string; output?: { value?: unknown } }> };
@@ -54,11 +49,8 @@ export async function runAgent(
     task?: string;
     session?: SessionConfig;
     loop?: Partial<LoopOptions>;
-    /** Tools left out of the run, to test the check at dispatch. */
     disabledTools?: string[];
-    /** Called with the run's tab before the loop starts. */
     beforeRun?: (tabId: number) => void;
-    /** Files attached to the task message, stored with the conversation. */
     attachments?: Array<{ id: string; name: string; mimeType: string; text: string }>;
   } = {},
 ): Promise<AgentRun> {
@@ -196,7 +188,6 @@ defineScenario({
   },
 });
 
-/** Every text the model was sent in one request: the system prompt and each text part of each message. */
 export function requestTexts(call: ScriptedCall): string[] {
   const out: string[] = [];
   for (const m of call.prompt as Array<{ role: string; content: unknown }>) {
@@ -250,7 +241,6 @@ defineScenario({
   },
 });
 
-// Verification debt.
 const DEBT = `${FIXTURE_ORIGIN}/f-debt.html`;
 
 defineScenario({
@@ -326,7 +316,6 @@ defineScenario({
           toolCalls: [{ name: 'click', input: { target: { ref: refIn(text, /button "Do nothing"/) } }, id: 'c' }],
         };
       }
-      // The page closes its own tab after the click.
       if (i === 2) await chrome.tabs.remove(tabId).catch(() => undefined);
       return { toolCalls: [{ name: 'done', input: { outcome: 'success', summary: 'Sent.' }, id: 'd' }] };
     });

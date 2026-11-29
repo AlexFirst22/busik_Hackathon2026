@@ -1,4 +1,3 @@
-// The method registry behind the panel port. Checks and the autorun hook call the same methods.
 import type { PanelEvent } from './messages';
 
 export type Handler = (params: unknown) => Promise<unknown>;

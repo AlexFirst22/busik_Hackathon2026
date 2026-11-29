@@ -1,4 +1,3 @@
-// Resolve and revalidate a target at action time: a few CDP calls, never a snapshot.
 import { LayerError } from '../../protocol/errors';
 import type { Target } from '../../protocol/schemas';
 import { isRefTarget, isSemanticTarget } from '../../protocol/schemas';
@@ -19,11 +18,8 @@ export interface ResolvedTarget {
   record: RefRecord;
   frame: FrameRecord;
   frames: FrameRecord[];
-  /** The node in the probe's world. Release it when done. */
   objectId: string;
-  /** For receipts and prompts: 'button "Delete" in row "INV-1042 Acme Corp Delete"'. */
   description: string;
-  /** How the target was named, for the receipt. */
   via: 'ref' | 'semantic';
 }
 
@@ -34,20 +30,12 @@ function walk(nodes: ONode[], visit: (n: ONode, ancestors: ONode[]) => void, anc
   }
 }
 
-/**
- * A record as the observation that matched it showed it: revalidation compares with that print, not with the
- * registry's, which a later capture may have replaced.
- */
 function asShown(ctx: ToolContext, observation: Observation, ref: string): RefRecord {
   const record = ctx.controller.registry.get(ref)!;
   const shown = observation.shown.get(ref);
   return shown ? { ...record, ...shown } : record;
 }
 
-/**
- * The ref of the one actionable node a semantic target names; it refuses to guess. `fresh` takes a new capture instead
- * of reusing a recent one, for `wait`, which looks for a change the page made on its own.
- */
 async function resolveSemantic(
   ctx: ToolContext,
   target: { role: string; name?: string; nth?: number; within?: string },
@@ -95,7 +83,6 @@ async function resolveSemantic(
   return asShown(ctx, observation, matches[0].ref!);
 }
 
-/** 'button "Delete" in row "…"', using the last observation for the enclosing row or list item. */
 export function describeTarget(ctx: ToolContext, record: RefRecord): string {
   const role = record.print.role === 'Iframe' ? 'iframe' : record.print.role;
   const name = shownName(record.print);
@@ -113,10 +100,6 @@ export function describeTarget(ctx: ToolContext, record: RefRecord): string {
   return text;
 }
 
-/**
- * Revalidation: the ref is known and was shown; its frame still has the same document; the node still resolves; and
- * Chrome's accessibility tree still gives it the role and name the agent was shown.
- */
 export async function resolveTarget(
   ctx: ToolContext,
   target: Target,
@@ -141,7 +124,6 @@ export async function resolveTarget(
   return resolveRecord(ctx, record, via);
 }
 
-/** Resolves and revalidates a known record (also used again after the user approved an action). */
 export async function resolveRecord(
   ctx: ToolContext,
   record: RefRecord,
@@ -151,9 +133,7 @@ export async function resolveRecord(
   const attachment = await ctx.attach();
   const frames = await attachment.topology.frames();
   ctx.controller.registry.reconcile(tab.tabId, frames);
-  // The record may be the session's view (lookupRef); staleness lives on the registry's record.
   if (ctx.controller.registry.get(record.ref)?.stale) {
-    // Reported with its reason (STALE_DOCUMENT, FRAME_DETACHED, DEBUGGER_DETACHED).
     lookupRef(ctx.controller.registry, ctx.session.known, record.ref, tab.tabId);
   }
   const frame = frames.find(f => f.frameId === record.frameId);
@@ -173,11 +153,6 @@ export async function resolveRecord(
   return { record, frame, frames, objectId, description: describeTarget(ctx, record), via };
 }
 
-/**
- * The record context: the target must still sit inside the row it was shown in, and the row must hold the same content.
- * A virtualized list that reuses a row for another record keeps the button's role and name; only the row's content
- * tells the records apart.
- */
 async function checkRecordContext(
   ctx: ToolContext,
   frame: FrameRecord,
@@ -205,8 +180,6 @@ async function checkRecordContext(
         'TARGET_CHANGED',
         `${record.ref} is no longer inside the row it was shown in. Nothing was dispatched.`,
       );
-    // The digest stays internal: it includes what selects and textareas hold, which can be secrets. The message quotes
-    // the row's text without them.
     if (fingerprint(found.text) !== context.digest) {
       const now = found.shown ? ` (${quote(found.shown)})` : '';
       throw new LayerError(
@@ -219,7 +192,6 @@ async function checkRecordContext(
   }
 }
 
-/** Why Chrome leaves a node out of the accessibility tree, in words (the names of CDP's `ignoredReasons`). */
 const IGNORED_REASONS: Record<string, string> = {
   ariaHiddenElement: 'aria-hidden',
   ariaHiddenSubtree: 'inside an aria-hidden element',
@@ -232,10 +204,6 @@ const IGNORED_REASONS: Record<string, string> = {
 
 export type AxIdentity = { role: string; name: string } | { hidden: string };
 
-/**
- * What Chrome's accessibility tree calls a node now: its role and name, or why it gives none. A node hidden from
- * accessibility (aria-hidden) can still be seen and clicked, so a caller must never read "no name" as "no change".
- */
 export async function axIdentity(ctx: ToolContext, frame: FrameRecord, backendNodeId: number): Promise<AxIdentity> {
   const attachment = await ctx.attach();
   const { nodes } = await attachment.cdp.send<{ nodes: AXNode[] }>(frame.sessionId, 'Accessibility.getPartialAXTree', {
@@ -256,7 +224,6 @@ export async function axIdentity(ctx: ToolContext, frame: FrameRecord, backendNo
 
 const NAME_ATTRIBUTES = ['aria-label', 'aria-labelledby', 'title'];
 
-/** The name sources (`nameSources`) that differ, as they are now: attributes and label text, never a value. */
 export function changedSources(was: string, now: string): string {
   const a = was.split('\u001f');
   const b = now.split('\u001f');
@@ -268,14 +235,6 @@ export function changedSources(was: string, now: string): string {
   return out.join(', ') || 'its labels';
 }
 
-/**
- * Step 4: compare with what the agent was shown, using the source that produced the observation.
- *
- * A node Chrome leaves out of the accessibility tree has no role and name to compare. When the target is first
- * resolved that is left to actionability, which waits for a hidden element and says why it cannot be used. `strict`
- * is for the moments input is about to be sent to an element that can take it: there, a node that cannot be compared
- * is a changed node (hiding a button from accessibility does not stop a click on it).
- */
 async function revalidate(
   ctx: ToolContext,
   frame: FrameRecord,
@@ -284,16 +243,12 @@ async function revalidate(
   strict = false,
 ): Promise<void> {
   if (record.source === 'layout') {
-    // Refs found by layout signals: the tag, the text digest and the other sources of the name (aria-label, title,
-    // a field's labels), with one definition on both sides. The gate classifies the name shown, so every source it can
-    // come from must be unchanged.
     const probe = ctx.tab().probe!;
     const [state, digest, names] = await Promise.all([
       probe.call<{ tag: string }>(frame, objectId, 'state'),
       probe.call<string>(frame, objectId, 'textDigest'),
       record.print.names === undefined ? undefined : probe.call<string>(frame, objectId, 'nameSources'),
     ]);
-    // The digests are compared, never quoted: they include what selects and textareas hold.
     if (state.tag !== record.print.tag || digest !== record.print.text) {
       const was = record.print.name ? `${record.print.tag} ${quote(record.print.name)}` : record.print.tag;
       throw new LayerError(
@@ -321,7 +276,6 @@ async function revalidate(
   const what = (r: string, n: string) => (n ? `${r} ${quote(n)}` : `an unnamed ${r}`);
   if ('hidden' in live) {
     if (!strict) return;
-    // A node taken out of the document is reported the same way; say that instead.
     const state = await ctx.tab().probe!.call<{ connected: boolean }>(frame, objectId, 'state');
     if (!state.connected) {
       throw new LayerError('NODE_DETACHED', `${record.ref} is no longer in the page. Nothing was dispatched.`);
@@ -331,11 +285,7 @@ async function revalidate(
       `${record.ref} was ${what(record.print.role, shownName(record.print))} and is now left out of the accessibility tree (${live.hidden}), so it cannot be compared with what was shown. Nothing was dispatched.`,
     );
   }
-  // Any change counts, a name that appears on an unnamed element included: the gate classifies the name shown. The
-  // comparison is with Chrome's name at capture, exactly, also when it was printed with a masked value replaced.
   if (live.role !== record.print.role || live.name !== record.print.name) {
-    // The live name is quoted as Chrome gives it; a value the tab's observations mask is replaced in it by the
-    // result filter, like everywhere else.
     throw new LayerError(
       'TARGET_CHANGED',
       `${record.ref} was ${what(record.print.role, shownName(record.print))} and is now ${what(live.role, live.name)}. Nothing was dispatched.`,
@@ -343,12 +293,6 @@ async function revalidate(
   }
 }
 
-/**
- * The target is still what the session was shown, checked at a moment input is about to reach it: after the wait for
- * actionability, which can last seconds and scrolls, and after the page's handlers ran on the layer's own input (the
- * pointer moving over the target, the press). `context` adds the record context, which scrolling a virtualized list or
- * a hover handler can change.
- */
 export async function assertAsShown(
   ctx: ToolContext,
   target: ResolvedTarget,

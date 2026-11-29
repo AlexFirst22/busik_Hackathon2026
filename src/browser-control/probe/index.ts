@@ -1,4 +1,3 @@
-// The probe as a string constant, evaluated once per isolated world.
 import { probeMain } from './source';
 
 export type {
@@ -19,5 +18,4 @@ export type {
 
 export const PROBE_WORLD_NAME = 'migra-perun-probe';
 
-/** Evaluated in the isolated world; defines globalThis.__nbProbe there. */
 export const PROBE_SOURCE = `(${probeMain.toString()})();`;

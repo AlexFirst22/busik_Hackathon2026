@@ -1,5 +1,3 @@
-// The user during a run: Continue after the turn cap, Resume after a restart, and the queue of messages typed while the
-// agent works. There is no Take over: Stop gives the page back to the user, and a message carries the task on.
 import { RUN_STALLED } from '@src/store/types';
 import type { QueuedMessage, RunStatus } from '@src/store/types';
 import { t } from '@src/ui/i18n';
@@ -14,7 +12,6 @@ export function RunBar({
   onResume,
 }: {
   status: RunStatus;
-  /** Why the run stopped; a stalled run has its own line. */
   reason?: string;
   onContinue: () => void;
   onResume: () => void;

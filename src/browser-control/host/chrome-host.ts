@@ -1,4 +1,3 @@
-// chrome.tabs and chrome.storage behind the core's host interfaces.
 import { LayerError } from '../protocol/errors';
 import type { EpochStore, HostTab, TabHost } from '../core/ports';
 
@@ -39,7 +38,6 @@ export const chromeTabHost: TabHost = {
         if (error) reject(error);
         else resolve();
       };
-      // Finished when the tab has started loading and is complete again, wherever redirects took it.
       const listener = (id: number, info: chrome.tabs.OnUpdatedInfo) => {
         if (id !== tabId) return;
         if (info.status === 'loading') started = true;
@@ -59,7 +57,6 @@ export const chromeTabHost: TabHost = {
     });
   },
   async activate(tabId) {
-    // The window is never focused: the user may be working in another one.
     await chrome.tabs.update(tabId, { active: true });
   },
   async setDiscardable(tabId, discardable) {
@@ -97,7 +94,6 @@ export const chromeEpochStore: EpochStore = {
   },
   async write(epoch) {
     await chrome.storage.local.set({ [EPOCH_KEY]: epoch });
-    // Confirm the write by reading it back.
     const stored = (await chrome.storage.local.get(EPOCH_KEY))[EPOCH_KEY];
     if (stored !== epoch) throw new Error('Epoch write not confirmed');
   },

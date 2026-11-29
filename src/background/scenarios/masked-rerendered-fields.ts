@@ -1,5 +1,3 @@
-// Scenarios for masked fields in images and read-backs, and controls in a disabled fieldset's legend. Each reproduces
-// a reported case and checks it is closed. Release during attach is a unit test: controller.test.ts.
 import type { AuditEntry, Result, ScreenshotData } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -25,7 +23,6 @@ const boxOf = (tabId: number, id: string) =>
     tabId,
     `(() => { const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
   );
-/** Runs of 12 or more digits (spaces and dashes allowed between them): most of a card number. */
 const digitRuns = (value: unknown) => (JSON.stringify(value).match(/\d(?:[\s-]?\d){11,}/g) ?? []).length;
 
 defineScenario({

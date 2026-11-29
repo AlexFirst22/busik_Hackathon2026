@@ -1,5 +1,3 @@
-// One streamed tool call per provider, in the MV3 worker. Run with NB_LIVE=1 pnpm autorun llm-live. The keys come from
-// the fixture server's environment and are never stored, returned or logged.
 import { streamTurn, createModel } from '@src/llm';
 import type { ProviderKind } from '@src/llm';
 import { defineCheck } from './registry';

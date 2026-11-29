@@ -1,5 +1,3 @@
-// Scenarios for pages that change in the middle of an action: focus, names and dialogs that change while keys and
-// clicks are sent. Each reproduces a reported case and checks it is closed.
 import type { AuditEntry, Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -12,7 +10,6 @@ import { refOf } from './set-c';
 
 const EDGES = `${FIXTURE_ORIGIN}/d-edges.html`;
 
-/** Opens the fixture, turns on a page behaviour, then takes the snapshot the scenario acts from. */
 async function openEdges(ctx: ScenarioContext, behaviour?: string): Promise<{ tabId: number; snap: Result }> {
   const tabId = await ctx.open(EDGES);
   if (behaviour) await evaluate(tabId, undefined, `window.${behaviour}(); 1`);

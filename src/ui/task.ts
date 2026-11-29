@@ -1,6 +1,3 @@
-// The latest task of a conversation, as the panel shows it instead of the chat's history: what the user asked last,
-// what the agent did for it (its tool rows), what it is saying while it works, and the outcome once it stopped; the
-// pages it worked on, the proof it gave, the dates it added. `taskCard` is the same task in a line, for Recent tasks.
 import type { DisplayEntry, ToolRow } from '@src/ui/protocol';
 import { runRows } from '@src/ui/protocol';
 import { siteOf } from '@src/browser-control';
@@ -14,25 +11,16 @@ type DownloadEntry = Extract<DisplayEntry, { kind: 'download' }>;
 export type Outcome = 'success' | 'partial' | 'failed' | 'answer';
 
 export interface Task {
-  /** The user's latest message: the task. */
   request?: { id: string; text: string; at: string };
-  /** The task's tool rows, oldest first, without `done`. */
   rows: ToolRow[];
-  /** The agent's latest words in this task: what it says it is doing, while it works. */
   narration?: string;
-  /** When the task began and when its latest reply came, in ms. */
   start: number;
   end?: number;
-  /** The outcome: from `done`, else the plain answer to a question. None while nothing was said. */
   result?: { outcome: Outcome; text: string };
-  /** Notices of this task (an error, a stop) and files it saved. */
   notices: NoticeEntry[];
   downloads: DownloadEntry[];
-  /** The pages the task worked on, one per site, official ones first. */
   sources: Source[];
-  /** The text the agent quoted from the page as its proof. */
   evidence?: string;
-  /** The dates it put on the deadlines. */
   dates: Array<{ title: string; date: string }>;
 }
 
@@ -43,7 +31,6 @@ export interface Source {
   official: boolean;
 }
 
-/** The pages of a task's rows: each site once, with the title it had, official sites first. */
 function sourcesOf(rows: ToolRow[]): Source[] {
   const bySite = new Map<string, Source>();
   for (const row of rows) {
@@ -61,7 +48,6 @@ function sourcesOf(rows: ToolRow[]): Source[] {
 
 const OUTCOMES = new Set(['success', 'partial', 'failed']);
 
-/** The task since the user's latest message. */
 export function latestTask(entries: DisplayEntry[], streaming?: { id: string; text: string } | null): Task {
   const from = entries.findLastIndex(e => e.kind === 'user');
   const request = from >= 0 ? (entries[from] as Extract<DisplayEntry, { kind: 'user' }>) : undefined;
@@ -72,7 +58,6 @@ export function latestTask(entries: DisplayEntry[], streaming?: { id: string; te
   const texts = replies.map(r => (streaming?.id === r.id ? streaming.text : r.text).trim()).filter(Boolean);
   if (streaming && !replies.some(r => r.id === streaming.id) && streaming.text.trim())
     texts.push(streaming.text.trim());
-  // The `done` that ended the task: the last one accepted (a refused one is a failed row and the run went on).
   const done = tools.findLast(r => r.tool === 'done' && r.status === 'done');
   const args = (done?.args ?? {}) as { outcome?: string; summary?: string };
   const summary = typeof args.summary === 'string' ? args.summary.trim() : '';
@@ -114,7 +99,6 @@ export function latestTask(entries: DisplayEntry[], streaming?: { id: string; te
   };
 }
 
-/** The first line of an answer, as plain text: no Markdown marks, at most `max` characters. */
 export function firstLine(text: string, max = 140): string {
   const line =
     text
@@ -130,7 +114,6 @@ export function firstLine(text: string, max = 140): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
-/** The latest task in brief, as it ended with `status`. */
 export function taskCard(entries: DisplayEntry[], status: RunStatus, at = new Date()): TaskCard {
   const task = latestTask(entries);
   const outcome: TaskCard['outcome'] =

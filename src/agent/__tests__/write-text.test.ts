@@ -1,5 +1,3 @@
-// Text the user did not give (a project's description on Devpost): the agent asks for each field of the site's form,
-// with a draft the user corrects, in the site's language; a long draft keeps its paragraphs.
 import { describe, expect, it } from 'vitest';
 import { agentSystemPrompt } from '../prompt';
 import { checkForm } from '../migrant';

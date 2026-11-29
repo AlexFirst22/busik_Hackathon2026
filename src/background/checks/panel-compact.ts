@@ -1,6 +1,3 @@
-// `/compact` in the panel: an idle conversation is compacted on demand with its model. The notice appears in the
-// transcript, the transcript itself keeps every message, and the next request carries the user's messages, the summary
-// in its notes block and the ledger.
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 import { FIXTURE_PROVIDER, panel, scriptReplies, seedFixtureModel, waitForText } from './panel-chat';
@@ -11,9 +8,6 @@ defineCheck({
   description: 'Three long answers, /compact, then a message: the notice, the kept messages and the notes block.',
   async run() {
     await seedFixtureModel();
-    // A small window, so three long answers are enough to have an older part. Every run has the full tool list (about
-    // 9,000 tokens with the system prompt): in 24k, two answers of about 2,850 tokens stay under the threshold (65%),
-    // and three are more than the recent part (30%).
     const settings = (await chrome.storage.local.get('nb.settings'))['nb.settings'] ?? {};
     await chrome.storage.local.set({
       'nb.providers': [

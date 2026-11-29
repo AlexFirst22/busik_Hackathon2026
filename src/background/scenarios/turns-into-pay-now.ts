@@ -1,5 +1,3 @@
-// Scenarios for a target that turns into "Pay now" during an action, and for masking in sensitive selects. Each
-// reproduces a reported case, or one with the same cause, and checks it is closed.
 import type { Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -12,7 +10,6 @@ import { refOf } from './set-c';
 const LATE = `${FIXTURE_ORIGIN}/d-late.html`;
 const CARDS = ['4111111111111111', '5555555555554444'];
 
-/** Opens the fixture, turns on a page behaviour, then takes the snapshot the scenario acts from. */
 async function openLate(ctx: ScenarioContext, behaviour?: string): Promise<{ tabId: number; snap: Result }> {
   const tabId = await ctx.open(LATE);
   if (behaviour) await evaluate(tabId, undefined, `window.${behaviour}(); 1`);
@@ -26,7 +23,6 @@ const prompts = (seen: OpenPrompt[]) =>
 const err = (r: Result) => (r.ok ? 'ok' : `${r.error?.code}/${r.error?.delivered}: ${r.error?.message}`);
 const leaks = (r: Result) => CARDS.filter(card => JSON.stringify(r).includes(card));
 
-/** A sequence stopped because "Preview" became "Pay now": TARGET_CHANGED naming it, with nothing paid. */
 const stoppedAtPay = (r: Result, e: string[], delivered: boolean) =>
   r.error?.code === 'TARGET_CHANGED' && r.error.delivered === delivered && /Pay now/.test(r.error.message) && !e.length;
 
@@ -296,7 +292,6 @@ defineScenario({
     const { tabId, snap } = await openLate(ctx);
     const ref = refOf(snap, /button "Report"/);
     await read(tabId, `document.getElementById('report').textContent = 'Different action'; 1`);
-    // Past the reuse window, so the screenshot takes a new capture, which holds the new name.
     await sleep(2_100);
     const shot = await ctx.call('screenshot', { ref: refOf(snap, /button "Other"/), labels: true });
     const r = await ctx.call('click', { target: { ref } });

@@ -1,5 +1,3 @@
-// Export as Markdown: a conversation, built from the stored branch. Each run's steps are given in brief, by the first
-// line of each call's result, the layer's own line where page strings are quoted, so no typed value is written.
 import type { Conversation, Entry } from '@src/store/types';
 import type { ToolRow } from '@src/ui/protocol';
 import { runRows } from '@src/ui/protocol';
@@ -11,7 +9,6 @@ function stamp(at: string): string {
   return at ? at.replace('T', ' ').slice(0, 16) : '';
 }
 
-/** A file name from the title: letters, digits and spaces, at most 60 characters. */
 export function exportName(conversation: Conversation): string {
   const base = (conversation.title || 'conversation')
     .replace(/[^\p{L}\p{N} _-]+/gu, ' ')
@@ -28,7 +25,6 @@ function steps(rows: ToolRow[]): string[] {
   });
 }
 
-/** The conversation as Markdown: messages and answers in order, each run's steps in brief. */
 export function conversationMarkdown(conversation: Conversation, branch: Entry[], now = new Date()): string {
   const lines = [
     `# ${conversation.title || 'Conversation'}`,
@@ -36,7 +32,6 @@ export function conversationMarkdown(conversation: Conversation, branch: Entry[]
     `_Exported from Byrokrat on ${stamp(now.toISOString())}._`,
     '',
   ];
-  // The page read when a run began goes with the run's first steps, as in the panel.
   let opened: { messageId: string } | undefined;
   for (const e of toDisplay(branch)) {
     if (e.kind === 'user') {

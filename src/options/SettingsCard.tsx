@@ -1,5 +1,3 @@
-// A card on the settings page, after Claude in Chrome's: a thin border and no shadow, generous padding, and an optional
-// title and description above the card's contents.
 import { Children, cloneElement, isValidElement, useId } from 'react';
 import type { ReactNode } from 'react';
 
@@ -27,12 +25,6 @@ export function SettingsCard({
   );
 }
 
-/**
- * One setting, as Claude in Chrome lays it out: its name with a muted line under it at the left, the control at the
- * right. Below 640 px the control goes under the text. The control carries its own `aria-label`; the row is a group
- * named by its text, and each control is described by the row's description, so a screen reader reads it on the
- * control as well as on entering the group.
- */
 export function SettingsRow({
   label,
   description,
@@ -41,7 +33,6 @@ export function SettingsRow({
 }: {
   label: ReactNode;
   description?: ReactNode;
-  /** A mark before the name, such as the microphone's green check. */
   icon?: ReactNode;
   children?: ReactNode;
 }) {

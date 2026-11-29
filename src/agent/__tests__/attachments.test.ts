@@ -58,7 +58,6 @@ describe('inlining at the start of a run', () => {
     });
     expect(parts).toHaveLength(3);
     const [list, a, b] = parts as Array<Extract<MessagePart, { type: 'text' }>>;
-    // First, the files with their ids, so the agent can name them.
     expect(list.text).toBe(
       `[Byrokrat note: files attached to this message: «notes.md» (id f-notes.md, text/markdown, 17 bytes); «log.txt» (id f-log.txt, text/plain, ${budget + 500} bytes).]`,
     );
@@ -68,7 +67,6 @@ describe('inlining at the start of a run', () => {
     expect(b.text).toContain(
       `has ${budget + 500} characters; the first ${budget} are above. read_attachment with this id and offset ${budget} reads on.`,
     );
-    // The note is the extension's own line, after the boundary.
     expect(b.text.indexOf('<<<end-page-content N>>>')).toBeLessThan(b.text.indexOf('[Byrokrat note:'));
   });
 

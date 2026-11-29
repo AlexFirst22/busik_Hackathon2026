@@ -1,12 +1,9 @@
-// When a message was sent, under it in the transcript: "now", "5 minutes ago", "3 hours ago" within a day, then the
-// date and time. The full date and time is the tooltip.
 import type { Language } from '@src/ui/i18n';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** The short form under a message, in the UI's language. */
 export function messageTime(at: number, now: number, language: Language): string {
   const locale = language.replace('_', '-');
   const ago = Math.max(0, now - at);
@@ -26,7 +23,6 @@ export function messageTime(at: number, now: number, language: Language): string
   }).format(at);
 }
 
-/** The tooltip: the full date and time. */
 export function messageTimeFull(at: number, language: Language): string {
   return new Intl.DateTimeFormat(language.replace('_', '-'), { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 }

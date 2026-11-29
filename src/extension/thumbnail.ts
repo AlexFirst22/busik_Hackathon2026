@@ -1,5 +1,3 @@
-// Small JPEG thumbnails of screenshots, made in the worker with OffscreenCanvas: beside a screenshot row of the
-// activity block, and on the chip of a "Screenshot of this tab".
 export async function thumbnail(base64: string, mimeType: string, max = 240): Promise<string | undefined> {
   if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return undefined;
   try {

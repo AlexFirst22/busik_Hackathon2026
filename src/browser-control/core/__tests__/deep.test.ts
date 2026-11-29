@@ -5,7 +5,6 @@ import type { Capture } from '../perception/capture';
 import { buildObservation } from '../perception/observe';
 import { decodeLayout, MAX_TREE_DEPTH } from '../perception/outline';
 
-// d-deep.html?depth=1500: a button near the top, then 1,500 nested divs built by script with a button at the bottom.
 const deep = JSON.parse(readFileSync(`${__dirname}/payloads/d-deep.capture.json`, 'utf8')) as Capture;
 
 describe('pages nested far deeper than real ones (degrade loudly)', () => {

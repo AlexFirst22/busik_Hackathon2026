@@ -4,7 +4,6 @@ import './set-b';
 import './set-c';
 import './set-c-confirm';
 import './set-d';
-// Scenarios for reported cases, in sets C and D, one file per topic; each file's header says what it tests.
 import './keys-and-masking';
 import './focus-moves';
 import './page-changes-midway';

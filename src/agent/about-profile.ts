@@ -1,7 +1,3 @@
-// About me into the profile: the free text the user wrote on the welcome page is read once by the model into the
-// profile's own fields (first_name, last_name, date_of_birth…). From then on those fields are the user's data
-// everywhere: the forms the agent asks offer them, Settings → Data lists them, the prompt names their keys. The text is
-// read again only when it changes; fields it gave before and no longer gives are removed.
 import { streamTurn } from '@src/llm';
 import type { ChatModel } from '@src/llm';
 import { aboutSyncStorage, textHash } from '@src/store/about-sync';
@@ -9,7 +5,6 @@ import type { AboutSync } from '@src/store/about-sync';
 import { profileStorage } from '@src/store/profile';
 import type { Profile } from '@src/store/profile';
 
-/** The fields About me is read into, with the labels Settings shows. */
 export const ABOUT_FIELDS: Record<string, string> = {
   first_name: 'First name',
   last_name: 'Last name',
@@ -53,7 +48,6 @@ const SYSTEM = `You turn what a user wrote about themselves into profile fields 
 - Dates as the user wrote them. Countries and languages in English.
 - Never report passwords, card numbers or personal identification numbers.`;
 
-/** Reads the text into fields with one tool call; only fields with a value. */
 export async function readAbout(
   text: string,
   chat: ChatModel,
@@ -74,7 +68,6 @@ export async function readAbout(
   return parseAbout(call.input);
 }
 
-/** The tool's answer as fields: known keys only, non-empty values, a full name from its parts when missing. */
 export function parseAbout(raw: unknown): Array<{ key: string; label: string; value: string }> {
   const r = (raw ?? {}) as Record<string, unknown>;
   const value = (k: string) => (typeof r[k] === 'string' ? (r[k] as string).trim().slice(0, 300) : '');
@@ -85,10 +78,6 @@ export function parseAbout(raw: unknown): Array<{ key: string; label: string; va
   return Object.entries(values).map(([key, v]) => ({ key, label: ABOUT_FIELDS[key], value: v }));
 }
 
-/**
- * The profile after a new reading: the fields the last reading gave and this one does not are removed, this one's are
- * written (About me is the newest thing the user said about them). Other saved answers stay.
- */
 export function applyAbout(
   profile: Profile,
   previousKeys: string[],
@@ -104,10 +93,6 @@ export function applyAbout(
 
 let running: Promise<AboutSync> | null = null;
 
-/**
- * Reads About me into the profile when it changed since it was last read; does nothing otherwise. One reading at a time.
- * Empty About me removes the fields it gave.
- */
 export function syncAbout(chat: () => Promise<ChatModel>, signal?: AbortSignal): Promise<AboutSync> {
   running ??= (async () => {
     try {

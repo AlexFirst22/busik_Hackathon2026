@@ -1,5 +1,3 @@
-// The wallet keeps what the user checked, cleanly; the radar puts its dates and the agent's in one list, nearest first,
-// and every item can go to a calendar.
 import { describe, expect, it } from 'vitest';
 import { cleanDoc, fieldKey, isoDate, walletLines } from '../wallet';
 import type { WalletDoc } from '../wallet';
@@ -123,7 +121,6 @@ describe('the deadline radar', () => {
     expect(await addEvent({ title: 'Interview', date: 'soon', source: 'agent' })).toBeNull();
     await addEvent({ title: 'Interview', date: '03.12.2026', time: '9:30', source: 'agent' });
     await addEvent({ title: 'interview', date: '2026-12-03', place: 'Košice', source: 'agent' });
-    // Tests have no chrome.storage: the last value written is the storage's snapshot.
     const events = eventsStorage.getSnapshot()!;
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ date: '2026-12-03', place: 'Košice' });
@@ -135,7 +132,7 @@ describe('the deadline radar', () => {
       new Date('2026-11-29T10:00:00Z'),
     );
     expect(timed).toContain('DTSTART:20261203T090000');
-    expect(timed).toContain('DTEND:20261203T100000');
+    expect(timed).toContain('DURATION:PT1H');
     expect(timed).toContain('SUMMARY:Cudzinecká polícia\\, Bratislava');
     expect(timed).toContain('TRIGGER:-P1D');
     const allDay = toIcs({ id: 'e2', title: 'Expires', date: '2026-12-31' });

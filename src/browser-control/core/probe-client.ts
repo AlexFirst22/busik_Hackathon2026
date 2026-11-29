@@ -1,4 +1,3 @@
-// The probe's isolated worlds, one per frame and document, and node resolution into them.
 import { LayerError } from '../protocol/errors';
 import { PROBE_SOURCE, PROBE_WORLD_NAME } from '../probe';
 import type { ProbeApi } from '../probe';
@@ -17,13 +16,11 @@ interface CallResult {
 
 type ProbeMethod = Exclude<keyof ProbeApi, 'version'>;
 
-/** A node passed to a probe method by its object ID in the same world. */
 export class NodeArg {
   constructor(readonly objectId: string) {}
 }
 
 export class ProbeClient {
-  /** Execution context of the probe world, by `${frameId}|${loaderId}`. */
   #worlds = new Map<string, Promise<number>>();
 
   constructor(private readonly cdp: CdpPort) {}
@@ -32,7 +29,6 @@ export class ProbeClient {
     return `${frame.frameId}|${frame.loaderId}`;
   }
 
-  /** The probe world of the frame's current document, created and installed on first use. */
   context(frame: FrameRecord): Promise<number> {
     const key = this.#key(frame);
     let world = this.#worlds.get(key);
@@ -40,7 +36,6 @@ export class ProbeClient {
       world = this.#create(frame);
       this.#worlds.set(key, world);
       world.catch(() => this.#worlds.delete(key));
-      // Worlds of earlier documents of this frame are gone with them.
       for (const k of this.#worlds.keys()) if (k.startsWith(`${frame.frameId}|`) && k !== key) this.#worlds.delete(k);
     }
     return world;
@@ -61,7 +56,6 @@ export class ProbeClient {
     return executionContextId;
   }
 
-  /** Brings a node into the probe world. A node that is gone is NODE_DETACHED. */
   async resolve(frame: FrameRecord, backendNodeId: number): Promise<string> {
     const attempt = async () => {
       const executionContextId = await this.context(frame);
@@ -77,7 +71,6 @@ export class ProbeClient {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/context/i.test(message)) {
-        // The world went away (for example a same-loader reload of the context); recreate once.
         this.#worlds.delete(this.#key(frame));
         try {
           return await attempt();
@@ -89,7 +82,6 @@ export class ProbeClient {
     }
   }
 
-  /** Calls a probe method with the node as its first argument. Arguments wrapped as `{ objectId }` pass nodes. */
   async call<T>(frame: FrameRecord, objectId: string, method: ProbeMethod, ...args: unknown[]): Promise<T> {
     const response = await this.cdp.send<CallResult>(frame.sessionId, 'Runtime.callFunctionOn', {
       objectId,
@@ -106,7 +98,6 @@ export class ProbeClient {
     return response.result.value as T;
   }
 
-  /** Calls a probe method that returns an element, and gives that element's backend node ID (or null). */
   async callForNode(frame: FrameRecord, objectId: string, method: ProbeMethod): Promise<number | null> {
     const response = await this.cdp.send<CallResult>(frame.sessionId, 'Runtime.callFunctionOn', {
       objectId,
@@ -129,7 +120,6 @@ export class ProbeClient {
     }
   }
 
-  /** Calls a probe method that takes no node. */
   async callGlobal<T>(frame: FrameRecord, method: ProbeMethod, ...args: unknown[]): Promise<T> {
     const contextId = await this.context(frame);
     const response = await this.cdp.send<CallResult>(frame.sessionId, 'Runtime.evaluate', {
@@ -142,7 +132,6 @@ export class ProbeClient {
     return response.result.value as T;
   }
 
-  /** The focused element of the frame's document, when the document has focus and it is not a frame or body. */
   async focusedIn(frame: FrameRecord): Promise<{ objectId: string; backendNodeId: number } | null> {
     const contextId = await this.context(frame);
     const response = await this.cdp.send<CallResult>(frame.sessionId, 'Runtime.evaluate', {
@@ -163,7 +152,6 @@ export class ProbeClient {
     await this.cdp.send(frame.sessionId, 'Runtime.releaseObject', { objectId }).catch(() => undefined);
   }
 
-  /** Forgets every world (the tab detached). */
   reset(): void {
     this.#worlds.clear();
   }

@@ -1,5 +1,3 @@
-// Fixture set A loads on every host, the cross-site frames have their own sessions, and a redirect, a form post and a
-// slow request show up in the server's request counters.
 import { FIXTURE_CROSS_ORIGIN, FIXTURE_ORIGIN, FIXTURE_PORT } from '../fixtures-config';
 import { call } from '../rpc';
 import { frameReport } from '../spike-session';

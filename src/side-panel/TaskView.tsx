@@ -1,6 +1,3 @@
-// The task view, in place of the chat's history: the user's latest task, its steps (PlanCard), what the agent is doing
-// right now, and once it stops, the outcome with its summary. Earlier messages stay in the conversation's record (Recent
-// tasks), not on screen. Page and model strings are text nodes or sanitised Markdown.
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { DisplayEntry, ToolRow } from '@src/ui/protocol';
@@ -22,7 +19,6 @@ const PHASES: Record<Phase, MessageKey> = {
   waiting: 'activity.waiting',
 };
 
-/** How many of the latest actions the live block lists under the current one. */
 const RECENT = 4;
 
 export function TaskView({
@@ -34,17 +30,13 @@ export function TaskView({
 }: {
   entries: DisplayEntry[];
   streaming: { id: string; text: string } | null;
-  /** Set while the run works: whether it waits for the user's answer. */
   live?: { waiting: boolean };
-  /** The steps, drawn under the task. */
   plan?: ReactNode;
-  /** Runs the task again after an error; none while a run works. */
   retry?: () => void;
 }) {
   const task = latestTask(entries, streaming);
   const scroller = useRef<HTMLDivElement>(null);
   const finished = !live && !!task.result;
-  // The outcome scrolls into view when it arrives.
   useEffect(() => {
     if (finished) scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
   }, [finished]);
@@ -93,7 +85,6 @@ export function TaskView({
   );
 }
 
-/** The user's task, in one or two lines; the whole text on hover. */
 function Request({ text }: { text: string }) {
   return (
     <div className="px-1" data-role="task">
@@ -105,7 +96,6 @@ function Request({ text }: { text: string }) {
   );
 }
 
-/** What the agent is doing now: the phase with its time, the current action, the last few before it, its words. */
 function NowDoing({
   rows,
   narration,
@@ -131,7 +121,6 @@ function NowDoing({
         <span className="font-medium text-nb-fg">{t(PHASES[phase])}</span>
         <span className="ml-auto text-xs tabular-nums">{elapsed(now - start)}</span>
       </div>
-      {/* The logo's character walks while the agent thinks and works; it waits standing when the agent waits for you. */}
       {phase === 'waiting' ? (
         <div className="flex justify-center">
           <Mascot size={44} walking={false} />
@@ -161,7 +150,6 @@ function NowDoing({
   );
 }
 
-/** Markdown marks out of a short line of the agent's words. */
 function plainText(text: string): string {
   return text
     .replace(/[*_`#>]+/g, '')
@@ -188,7 +176,6 @@ const TONES: Record<Outcome, { box: string; badge: string; title: MessageKey }> 
   answer: { box: 'border-nb-border bg-nb-bg', badge: '', title: 'task.answer' },
 };
 
-/** The outcome of the task: whether it succeeded, and the agent's summary of what was done and what comes next. */
 function Result({
   outcome,
   text,
@@ -199,9 +186,7 @@ function Result({
 }: {
   outcome: Outcome;
   text: string;
-  /** The pages the task worked on, official ones first. */
   sources?: Source[];
-  /** The text from the page that proved the result. */
   evidence?: string;
   dates?: number;
   files?: number;

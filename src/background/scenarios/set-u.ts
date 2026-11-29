@@ -1,6 +1,3 @@
-// Fixture set U: uploads. The layer's `upload` on u-upload.html: bytes into a plain input, several into a multiple
-// input, the intercepted file chooser of a button and of a drop zone, the read-back, the write gate, and the sources a
-// session accepts.
 import type { Result, Session, SessionConfig } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -258,11 +255,8 @@ scenario(
   },
 );
 
-// --- The agent's `upload` --------------------------------------------------------------------------------------------
-
 const NOTES = { id: 'att-notes', name: 'notes.txt', mimeType: 'text/plain', text: 'Kettle: 49.90 euros' };
 
-/** A session as the agent's: attachments only, and writes decided by the mode or a site rule. */
 function agentWrites(decision: 'run' | 'ask', by?: 'site-rule' | 'auto') {
   return { decideWrite: () => ({ decision, by, canRemember: true }) } as const;
 }
@@ -414,11 +408,8 @@ scenario(
   },
 );
 
-// --- The report of page downloads ------------------------------------------------------------------------------------
-
 const DOWNLOADS = `${FIXTURE_ORIGIN}/u-download.html`;
 
-/** Removes what the download scenarios saved, from disk and from Chrome's list. */
 async function removeFixtureDownloads(): Promise<void> {
   for (const item of await chrome.downloads.search({ filenameRegex: 'nb-dl-' })) {
     await chrome.downloads.removeFile(item.id).catch(() => undefined);

@@ -1,6 +1,3 @@
-// The upload measurements: files of 1, 10 and 25 MB through chrome.debugger into the fixture's input, and the widget
-// check on three real sites (with `{"sites": true}`). On a real site files are only chosen and read back: nothing is
-// submitted, and the sites chosen send nothing when a file is chosen.
 import type { Result, Session } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { layer } from '../layer';
@@ -9,7 +6,6 @@ import { sleep } from './helpers';
 import { openTab } from '../tabs';
 
 function base64Of(bytes: number): string {
-  // Text bytes, so the page can confirm the size; built in pieces to keep btoa's input small.
   const piece = 'Byrokrat upload size check. '.repeat(1024);
   const raw = piece.repeat(Math.ceil(bytes / piece.length)).slice(0, bytes);
   let out = '';
@@ -36,7 +32,6 @@ const small = [
   { name: 'migra-perun-check.txt', mimeType: 'text/plain', base64: btoa('A small file from the upload check.') },
 ];
 
-/** Tries the outline's likely file inputs, then a drop zone's chooser, found by its text. */
 async function uploadSomewhere(
   s: Session,
   tabId: number,
@@ -46,7 +41,6 @@ async function uploadSomewhere(
   const outline = snap.page?.snapshot ?? snap.text;
   const tried: string[] = [];
   if (!/\[\w+\]/.test(outline)) tried.push(`outline: ${outline.slice(0, 300)}`);
-  // A file input's accessible name is often its label, or nothing: every button is a candidate, likely ones first.
   const lines = outline.split('\n').filter(l => /\[\w+\] button/.test(l));
   lines.sort((a, b) => Number(/file|upload|choose|browse/i.test(b)) - Number(/file|upload|choose|browse/i.test(a)));
   for (const l of lines.slice(0, 12)) {
@@ -55,7 +49,6 @@ async function uploadSomewhere(
     tried.push(`${l.trim().slice(0, 80)} → ${r.ok ? 'ok' : r.error?.code}`);
     if (r.ok) return { how: 'input', result: r, tried };
   }
-  // A drop zone: activate the element with its text, then fill the chooser it opens.
   for (const text of ['drop some files', 'drag and drop', "drag 'n' drop", 'drop files']) {
     const found = await s.call('find', { tabId, text, limit: 3 });
     const ref = /\[(\w+)\]/.exec(found.text)?.[1];

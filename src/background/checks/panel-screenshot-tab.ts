@@ -1,6 +1,3 @@
-// "Screenshot of this tab" and screenshot thumbnails: the + menu takes the tab through the layer, the chip shows a
-// thumbnail, and the image reaches a vision model after its fixed line; the agent's own screenshot reaches the model
-// too, and its row in the activity block shows a thumbnail.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';

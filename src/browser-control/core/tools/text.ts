@@ -1,5 +1,3 @@
-// Text and form mechanisms: set, type, press. The mechanism is chosen from the target's type before dispatch and named
-// in the receipt; every value is read back.
 import { LayerError } from '../../protocol/errors';
 import type { PressArgs, SetArgs, TypeArgs } from '../../protocol/schemas';
 import type { ActionReceipt, Mechanism } from '../../protocol/results';
@@ -30,12 +28,10 @@ const NATIVE_VALUE_TYPES = new Set(['date', 'time', 'datetime-local', 'month', '
 const TOGGLE_ROLES = new Set(['checkbox', 'radio', 'switch', 'menuitemcheckbox', 'menuitemradio']);
 
 async function stateOf(ctx: ToolContext, target: ResolvedTarget): Promise<ProbeState> {
-  // A dialog the action opened blocks the renderer: a read-back would only time out, so it is not attempted.
   if (ctx.tab().dialog) throw new LayerError('MODAL_PENDING', 'A dialog is open; the element cannot be read.');
   return ctx.tab().probe!.call<ProbeState>(target.frame, target.objectId, 'state');
 }
 
-/** A single character pressed alone types it: into a secret field, that is the user's step. */
 function printable(keys: string): boolean {
   return [...keys].length === 1;
 }
@@ -44,7 +40,6 @@ function sensitive(target: ResolvedTarget, state: ProbeState): boolean {
   return isSensitiveState(state, target.record.print.name);
 }
 
-/** Whether what the agent asked for is masked whatever the field says: a card number is printed nowhere. */
 function sensitiveRequest(text: string): boolean {
   return looksLikeCardNumber(text.trim());
 }
@@ -65,10 +60,6 @@ function receiptOf(
   };
 }
 
-/**
- * The read-back of a text value: equal is met; a difference is reported, not a failure. A field that cannot
- * be read (the submission navigated, or the field is gone) is not_checked: nothing was read, so nothing differs.
- */
 function readBack(wanted: string, got: string | null, masked: boolean): ActionReceipt['postcondition'] {
   if (got === null) return { status: 'not_checked', detail: 'the value could not be read back' };
   if (masked) return { status: got === wanted ? 'met' : 'unmet', detail: 'value is masked' };
@@ -76,7 +67,6 @@ function readBack(wanted: string, got: string | null, masked: boolean): ActionRe
   return { status: 'unmet', detail: `read back ${quote(got ?? '')}, requested ${quote(wanted)}` };
 }
 
-/** Focuses a field with a trusted click; the key guard is armed after it. */
 async function focusForText(ctx: ToolContext, target: ResolvedTarget, timeoutMs?: number) {
   const actionable = await waitForActionable(ctx, target, { pointer: true, editable: true, budgetMs: timeoutMs });
   const state = await stateOf(ctx, target);
@@ -100,11 +90,6 @@ function guardedOf(target: ResolvedTarget): GuardedElement {
   };
 }
 
-/**
- * Runs a key sequence under a key guard: `keys` sends one event at a time and returns a dialog that opened
- * meanwhile. Keys still down after an error are released; the guard is always removed. `judgeRelease` judges the
- * release of a key that activates on release (Space), for the sequences that can send one (null for the others).
- */
 async function withKeyGuard<T>(
   ctx: ToolContext,
   arm: () => Promise<KeyGuard>,
@@ -125,7 +110,6 @@ async function withKeyGuard<T>(
   }
 }
 
-/** A dialog opened before the sequence ended: what was not sent is said, and the dialog is pending. */
 function interrupted(ctx: ToolContext, dialog: DialogInfo, what: string): never {
   const detail = recordDialog(ctx, dialog);
   throw new LayerError('MODAL_PENDING', `A dialog opened (${detail}); ${what} Use handle_dialog.`, {
@@ -133,12 +117,10 @@ function interrupted(ctx: ToolContext, dialog: DialogInfo, what: string): never 
   });
 }
 
-/** What the gate judged, so that a later key can be classified again on the live page. */
 interface Judged {
   frame: FrameRecord;
   backendNodeId: number;
   name: string;
-  /** The name as printed, when `name` holds a masked value (`RefPrint.shown`). */
   shown?: string;
   role: string;
   description: string;
@@ -159,11 +141,6 @@ function judgedOf(target: ResolvedTarget, action: string, gate: GateResult): Jud
   };
 }
 
-/**
- * The role and name the gate classifies a live element by: Chrome's, or, for a node Chrome leaves out of the
- * accessibility tree (aria-hidden), the probe's approximation of its name. Hiding a control from accessibility does
- * not hide what it is from the gate.
- */
 async function liveName(
   ctx: ToolContext,
   frame: FrameRecord,
@@ -180,13 +157,6 @@ async function liveName(
   return { role: fallbackRole, name };
 }
 
-/**
- * Before a key that submits or activates, after input has already reached the page (a click to focus, earlier
- * characters, a modifier, or the key's own keydown when its release is what activates): the element is classified
- * again on the live page, and policy layer 2 is checked again. The page may have changed what the key does (a field
- * moved into a payment form, a button turned into a submit button); a category the gate did not judge stops the
- * sequence, with nothing more sent. `next` names the input being judged, `what` says what was not sent.
- */
 async function recheck(
   ctx: ToolContext,
   judged: Judged,
@@ -210,7 +180,6 @@ async function recheck(
         frame: judged.frame,
         objectId,
         ...live,
-        // The same name as the gate judged is printed the same way, so the two reasons can be compared.
         shown: live.name === judged.name ? judged.shown : undefined,
         description: judged.description,
         action: judged.action,
@@ -226,10 +195,6 @@ async function recheck(
   }
 }
 
-/**
- * The Enter of `submit: true` on a control that takes no typed text (a select, a date field): the control is
- * focused, and the key is guarded to it and judged again, since the control's events have already run.
- */
 async function enterOn(
   ctx: ToolContext,
   target: ResolvedTarget,
@@ -253,7 +218,6 @@ async function enterOn(
   );
 }
 
-/** Merges the built-in read-back with an explicit expectation: the expectation wins when given. */
 function postcondition(
   builtIn: ActionReceipt['postcondition'],
   expected: ActionReceipt['postcondition'] | undefined,
@@ -343,7 +307,6 @@ async function setText(
   return withPageState(ctx, args.observe, { receipt });
 }
 
-/** Declarative and idempotent: the control already has the value, so nothing is dispatched (and nothing judged). */
 function toggleAlready(ctx: ToolContext, target: ResolvedTarget, wanted: boolean, args: SetArgs): Promise<ToolOutcome> {
   const receipt = receiptOf('set', target, 'pointer', {
     dispatched: false,
@@ -352,10 +315,6 @@ function toggleAlready(ctx: ToolContext, target: ResolvedTarget, wanted: boolean
   return withPageState(ctx, args.observe, { receipt });
 }
 
-/**
- * A toggle that needs changing is clicked, and the click is judged like any click: a checkbox named "Delete
- * account" is a delete. The gate's result goes to the pointer checks, which classify it again before the release.
- */
 async function setToggle(
   ctx: ToolContext,
   target: ResolvedTarget,
@@ -406,13 +365,11 @@ async function setSelect(
   gate: GateResult,
 ): Promise<ToolOutcome> {
   await waitForActionable(ctx, target, { pointer: false, budgetMs: args.timeoutMs });
-  // Option values of a sensitive select (saved cards) are never printed, in an error or in the read-back.
   const hide = sensitive(target, await stateOf(ctx, target));
   let requested: SelectedOption[] = [];
   const { evidence } = await withEvidence(ctx, target, args.expect, {}, async () => {
     const result = await ctx.tab().probe!.call<OptionResult>(target.frame, target.objectId, 'selectOption', values);
     if (!result.ok) {
-      // Each requested value is checked on its own: the problem can be several of them joined.
       const asked =
         hide || values.some(sensitiveRequest) || looksLikeCardNumber(result.problem ?? '')
           ? 'the value given (masked)'
@@ -427,12 +384,8 @@ async function setSelect(
     if (!args.submit) return {};
     return enterOn(ctx, target, gate, 'The option was selected; Enter was not sent.');
   });
-  // A change handler may have made the select sensitive (a one-time-code field): what it was before and what it is
-  // now both count, and a select that cannot be read now is treated as sensitive.
   const now = await stateOf(ctx, target).catch(() => null);
   const masked = hide || !now || sensitive(target, now);
-  // Read back after settle: a change handler may have changed the selection, at once or later. Options are
-  // compared by index and value; two options can share a label.
   const live = await ctx
     .tab()
     .probe!.call<SelectedOption[]>(target.frame, target.objectId, 'selectedOptions')
@@ -476,7 +429,6 @@ async function setNative(
     if (!args.submit) return {};
     return enterOn(ctx, target, gate, 'The value was set; Enter was not sent.');
   });
-  // Read back after settle: a handler may put the value back, at once or later.
   const after = await stateOf(ctx, target).catch(() => null);
   const masked = sensitive(target, before) || sensitiveRequest(value) || (after ? sensitive(target, after) : false);
   const receipt = receiptOf('set', target, 'set-value', {
@@ -500,7 +452,6 @@ async function setNative(
   return withPageState(ctx, args.observe, { receipt });
 }
 
-/** Runs fn on the gated target, adds the gate's record to the receipt, and releases a re-resolved target. */
 async function withReleased(
   ctx: ToolContext,
   original: ResolvedTarget,
@@ -517,7 +468,6 @@ async function withReleased(
   }
 }
 
-/** Runs the gate on a resolved target and re-resolves it when the user was asked. */
 async function gateOn(
   ctx: ToolContext,
   target: ResolvedTarget,
@@ -529,7 +479,6 @@ async function gateOn(
 ): Promise<{ target: ResolvedTarget; gate: GateResult }> {
   const prepare = async (t: ResolvedTarget) => {
     await waitForActionable(ctx, t, needs);
-    // Policy layer 2 before the user is asked: a refused destination needs no approval.
     if (mode === 'enter') await preflightNavigation(ctx, t.frame, t.objectId, 'enter', t.description);
     return { target: t };
   };
@@ -545,11 +494,6 @@ interface FocusedKey {
   description: string;
 }
 
-/**
- * The focused element as a gate input: its accessibility role and name, for a target-less key; inside
- * closed shadow roots too (focusedElement). Returns the element the gate judged, so the caller can check the keys go
- * to it, or null when nothing has focus.
- */
 async function gateFocused(
   ctx: ToolContext,
   action: string,
@@ -588,7 +532,6 @@ async function gateFocused(
       textInput,
     });
     if (gate.prompted) {
-      // The key goes to whatever has focus; after the user decided, it must still be the element they approved.
       const now = await focusedElement(ctx);
       if (now) await probe.release(now.frame, now.objectId);
       if (!now || now.backendNodeId !== focused.backendNodeId || now.frame.frameId !== focused.frame.frameId) {
@@ -601,11 +544,6 @@ async function gateFocused(
   }
 }
 
-/**
- * Arms the key guard for a target-less `type` or `press`, after checking focus is where the gate judged it: on the
- * focused element, or, when nothing had focus, on the body of the focused document (the document guard), so a page
- * that moves focus to a control during the keys gets none of them.
- */
 async function armFocusedGuard(
   ctx: ToolContext,
   judged: FocusedKey | null,
@@ -617,7 +555,6 @@ async function armFocusedGuard(
   const probe = ctx.tab().probe!;
   if (!now) {
     if (judged) throw moved();
-    // The document whose body has focus gets the keys; with none reported, the main frame's.
     const frames = [...(await (await ctx.attach()).topology.frames())].sort((a, b) => b.depth - a.depth);
     let frame = frames[frames.length - 1];
     for (const f of frames) {
@@ -659,7 +596,6 @@ export async function set(ctx: ToolContext, args: SetArgs): Promise<ToolOutcome>
               ? false
               : null;
       if (wanted === null) throw new LayerError('INVALID_ARGUMENT', `${target.description} takes true or false`);
-      // Enter on a toggle is not how a form is sent here: refused before anything, whatever the toggle's state.
       if (args.submit) {
         throw new LayerError(
           'INVALID_ARGUMENT',
@@ -711,7 +647,6 @@ export async function set(ctx: ToolContext, args: SetArgs): Promise<ToolOutcome>
       throw new LayerError('INVALID_ARGUMENT', `${target.description} takes a text value`);
     const value = args.value;
     if (state.tag === 'input' && NATIVE_VALUE_TYPES.has(state.type)) {
-      // Enter in a colour field opens its picker instead of submitting: refused before the user is asked.
       if (args.submit && state.type === 'color') {
         throw new LayerError(
           'INVALID_ARGUMENT',
@@ -770,7 +705,6 @@ export async function set(ctx: ToolContext, args: SetArgs): Promise<ToolOutcome>
 export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcome> {
   assertNoModal(ctx);
   await ctx.attach();
-  // Typing presses a key for "\n", "\r" and " ": they submit or activate like press Enter or Space.
   const modeOf = (state: ProbeState) => typedMode(args.text, !!args.submit, state);
   const chars = [...args.text];
   const options: KeyGuardOptions = {
@@ -789,7 +723,6 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
     let judged: FocusedKey | null = null;
     let mode: KeyMode = 'none';
     if (target) {
-      // The target is editable: Space types a space, Enter may submit its form.
       mode = args.submit ? 'enter' : typedMode(args.text, false, await stateOf(ctx, target));
       const gated = await gateOn(
         ctx,
@@ -825,11 +758,9 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
       target
         ? KeyGuard.arm(ctx, guardedOf(target), { ...options, delivered: true })
         : armFocusedGuard(ctx, judged, 'type', options);
-    // What a key does is judged again before each newline or space, and before the submitting Enter.
     const again: Judged | null = target
       ? judgedOf(target, 'type', gate)
       : judged && { ...judged, action: 'type', gate };
-    // A typed space is a Space press, whose release activates a button or a checkbox: judged again before it.
     const judgeRelease =
       again &&
       (() =>
@@ -841,7 +772,6 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
           'Space was pressed; its release was withheld from the page, and the rest was not sent.',
           'releasing Space',
         ));
-    // One character at a time, each checked by the guard before it is sent.
     const { evidence } = await withEvidence(ctx, target, args.expect, { masked }, () =>
       withKeyGuard(ctx, arm, judgeRelease, async keys => {
         ctx.tab().actionSeq++;
@@ -898,10 +828,6 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
   return args.target ? withTarget(ctx, args.target, run) : run(null);
 }
 
-/**
- * Policy layer 2 for keys: Enter in a field submits its form, Enter or Space on a link or button activates it.
- * Without a target the focused element is checked.
- */
 async function preflightKeys(
   ctx: ToolContext,
   target: ResolvedTarget | null,
@@ -925,8 +851,6 @@ async function preflightKeys(
 export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutcome> {
   assertNoModal(ctx);
   const attachment = await ctx.attach();
-  // An element that does not take focus makes DOM.focus fail; the key guard then finds focus elsewhere and refuses
-  // with INTERCEPTED, nothing sent.
   const focus = (target: ResolvedTarget) =>
     attachment.cdp
       .send(target.frame.sessionId, 'DOM.focus', { backendNodeId: target.record.backendNodeId })
@@ -935,11 +859,9 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
       });
   const run = async (target: ResolvedTarget | null): Promise<ToolOutcome> => {
     if (target) {
-      // The target is focused, not clicked: a click would itself activate a button.
       await waitForActionable(ctx, target, { pointer: false, budgetMs: args.timeoutMs });
       await focus(target);
     }
-    // The chord as it will be pressed: an unknown key or modifier is refused before anything is sent.
     const chord = attachment.page.chord(args.keys);
     const { key } = splitChord(args.keys);
     const modeOf = (state: ProbeState) => keyMode(key, state);
@@ -971,8 +893,6 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
       gate = gated.gate;
       judged = gated.focused;
     }
-    // The key is guarded to the element the gate judged: a focus handler that moved focus, or a page that moves
-    // it during the key, gets nothing.
     const options: KeyGuardOptions = {
       delivered: false,
       progress: (arrived, sent) =>
@@ -986,7 +906,6 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
       ? judgedOf(target, `press ${args.keys}`, gate)
       : judged && { ...judged, action: `press ${args.keys}`, gate };
     checkCancelled(ctx);
-    // Releasing Space is what activates, after the keydown's handlers ran: judged again before the release.
     const judgeRelease =
       again &&
       ((released: string) =>
@@ -998,7 +917,6 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
           `${released} was pressed; its release was withheld from the page.`,
           `releasing ${released}`,
         ));
-    // One key event at a time: a dialog opened by a modifier stops the chord before its key.
     const { evidence } = await withEvidence(ctx, target, args.expect, {}, () =>
       withKeyGuard(ctx, arm, judgeRelease, async keys => {
         ctx.tab().actionSeq++;
@@ -1006,7 +924,6 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
           const dialog = await keys.down(modifier);
           if (dialog) return { dialog };
         }
-        // What the key does is judged again after the focus and the modifiers reached the page.
         if (again) await recheck(ctx, again, modeOf, chord.modifiers.length > 0, `${chord.key} was not sent.`);
         const dialog = await keys.press(chord.key);
         if (dialog) return { dialog };

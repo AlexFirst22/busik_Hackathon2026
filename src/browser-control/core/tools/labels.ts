@@ -1,20 +1,11 @@
-// Ref labels drawn onto a screenshot in the extension, never in the page (observation stays read-only).
-// Uses OffscreenCanvas, available in the service worker.
-
 export interface LabelBox {
   ref: string;
-  /** CSS pixels relative to the image's top-left. */
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-/**
- * The boxes an image presents: those that lie wholly inside it, within a pixel of rounding. Only
- * these are labelled, and only their refs become known to the session with the print of the observation the labels
- * come from: a ref whose element is outside a cropped image, or cut by its edge, was not shown.
- */
 export function presentedBoxes<T extends LabelBox>(boxes: T[], image: { width: number; height: number }): T[] {
   const slack = 1;
   return boxes.filter(
@@ -37,11 +28,6 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
-/**
- * Paints over the boxes of sensitive field values and of frames that were not captured, so a screenshot shows
- * no more than the outline. Without OffscreenCanvas nothing can be painted, and an image with something to hide is
- * not returned (fail closed).
- */
 export async function blankBoxes(base64: string, boxes: Omit<LabelBox, 'ref'>[], scale: number): Promise<string> {
   if (!boxes.length) return base64;
   if (typeof OffscreenCanvas === 'undefined') throw new Error('OffscreenCanvas is not available to mask the image');
@@ -50,7 +36,6 @@ export async function blankBoxes(base64: string, boxes: Omit<LabelBox, 'ref'>[],
   const g = canvas.getContext('2d')!;
   g.drawImage(bitmap, 0, 0);
   g.fillStyle = '#9ca3af';
-  // A pixel more on every side covers anti-aliased edges and rounding.
   for (const b of boxes)
     g.fillRect((b.x - 1) * scale, (b.y - 1) * scale, (b.width + 2) * scale, (b.height + 2) * scale);
   return blobToBase64(await canvas.convertToBlob({ type: 'image/png' }));

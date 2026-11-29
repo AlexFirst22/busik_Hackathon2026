@@ -1,6 +1,3 @@
-// Additional browser permissions: Chrome permissions Migra Perun asks for only when the user allows them (tab groups, notifications,
-// saving files). Settings → Permissions lists each with a green check once allowed, as the Microphone card does; the
-// welcome page's tips show one row. Allow asks Chrome for all of them in one dialog, from the click.
 import { Button } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
@@ -37,13 +34,9 @@ function Mark({ allowed }: { allowed: boolean }) {
 }
 
 function AllowButton() {
-  return (
-    // The request comes first in the click: Chrome takes it only while the click lasts.
-    <Button onClick={() => void requestOptionalPermissions()}>{t('perm.features.allow')}</Button>
-  );
+  return <Button onClick={() => void requestOptionalPermissions()}>{t('perm.features.allow')}</Button>;
 }
 
-/** Settings → Permissions: each feature with its check, and Allow while any is missing. */
 export function BrowserFeaturesCard() {
   const granted = useGrantedPermissions();
   return (
@@ -68,7 +61,6 @@ export function BrowserFeaturesCard() {
   );
 }
 
-/** The welcome page's row: the same words and Allow, or a green check once all are allowed. */
 export function BrowserFeaturesRow() {
   const granted = useGrantedPermissions();
   const done = allGranted(granted);

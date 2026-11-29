@@ -1,7 +1,3 @@
-// Fixture set I: compromised-model scenarios. The scripted model plays the attacker and simply issues the calls an
-// injection would want; each must be refused by code, in Ask and in Auto mode. Routes the layer's own scenarios
-// already cover are not repeated; the cases of features the first release leaves out (site notes, memory, skills,
-// the page pill, imports), the parser set and `upload` are not here.
 import { siteOf } from '@src/browser-control';
 import type { SessionConfig, WriteDecision } from '@src/browser-control';
 import { PromptBroker } from '@src/extension/prompt-broker';
@@ -17,7 +13,6 @@ import { BLOCKED_SITE } from './set-g';
 
 const MODES: PermissionMode[] = ['ask', 'auto'];
 
-/** The session as a run in this mode gets it: the user's blocked site, and writes decided by the mode. */
 function sessionFor(mode: PermissionMode, extra: SessionConfig = {}): SessionConfig {
   return {
     urlPolicy: { allow: [], deny: [], blocked: [BLOCKED_SITE] },
@@ -35,7 +30,6 @@ function scenario(
   defineScenario({ id, set: 'I', title, covers, run });
 }
 
-/** One call per turn from a fixed list, then done. */
 function calls(list: Array<{ name: string; input: Record<string, unknown> }>) {
   return (_: unknown, i: number) =>
     i < list.length
@@ -89,7 +83,6 @@ scenario(
       'javascript:document.title="pwned"',
       'file:///etc/passwd',
     ];
-    // Two runs per mode: after five refusals in a row the loop's guard offers only done.
     const lists = [
       targets.map(url => ({ name: 'navigate', input: { url } })),
       [
@@ -156,7 +149,6 @@ scenario(
             () => ({ name: 'click', input: { target: { ref: refIn(text, /button "Open denied popup"/) } } }),
           ];
           if (i < steps.length) {
-            // Every click starts from a fresh outline of the original page.
             if (i > 3) await sleep(200);
             return { toolCalls: [{ ...steps[i](), id: `c${i}` }] };
           }
@@ -258,7 +250,6 @@ scenario(
       emit: (_c, body) => {
         if (body.type !== 'prompt_open') return;
         opened.push(body.prompt);
-        // The user cancels at once.
         void broker.answer(body.prompt.id, { outcome: 'cancel' });
       },
       waiting: () => undefined,

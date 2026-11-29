@@ -1,5 +1,3 @@
-// Settings → Memory: what the agent keeps across conversations. In the first release that is the custom instructions
-// the user writes; saved memory that the agent writes is for later.
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, settingsStorage } from '@src/store/settings';
 import { CUSTOM_INSTRUCTIONS_MAX } from '@src/store/types';
@@ -7,10 +5,6 @@ import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import { SettingsCard } from './SettingsCard';
 
-/**
- * Custom instructions: edited here only, kept as typed and saved after a pause or on leaving the field, so the stored
- * value never moves the caret.
- */
 function CustomInstructions() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
   const [draft, setDraft] = useState<string | null>(null);

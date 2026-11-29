@@ -1,5 +1,3 @@
-// The tool catalogue as data: name, description, argument schema, read-only flag, capability.
-// A tool is listed only once it is built and its checks exist; `available` records that.
 import { z } from 'zod';
 import {
   AskUserArgsSchema,
@@ -28,11 +26,8 @@ export interface ToolSpec {
   name: string;
   description: string;
   args: z.ZodType;
-  /** Read-only tools do not change the page. `tabs` depends on its action. */
   readOnly: boolean | ((args: Record<string, unknown>) => boolean);
-  /** 'core' tools are always available; others need the capability enabled for the session. */
   capability: 'core' | Capability;
-  /** Built and covered by checks. Tools that are not available are not listed. */
   available: boolean;
 }
 
@@ -187,7 +182,6 @@ export function toolSpec(name: string): ToolSpec | undefined {
   return byName.get(name);
 }
 
-/** The catalogue a client sees: available tools whose capability is enabled. */
 export function listTools(enabled: ReadonlySet<Capability>): ToolSpec[] {
   return TOOL_SPECS.filter(spec => spec.available && (spec.capability === 'core' || enabled.has(spec.capability)));
 }
@@ -196,7 +190,6 @@ export function isReadOnly(spec: ToolSpec, args: Record<string, unknown>): boole
   return typeof spec.readOnly === 'function' ? spec.readOnly(args) : spec.readOnly;
 }
 
-/** JSON Schema of a tool's arguments, for generated forms and tool definitions. */
 export function argsJsonSchema(spec: ToolSpec): unknown {
   return z.toJSONSchema(spec.args, { unrepresentable: 'any' });
 }

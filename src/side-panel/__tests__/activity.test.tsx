@@ -1,5 +1,3 @@
-// The activity block's status line: Thinking…, Working… or Waiting for you… with the time so far while the run works,
-// then "Worked for", from when the run began to its last reply.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { elapsed, phaseOf } from '../Activity';

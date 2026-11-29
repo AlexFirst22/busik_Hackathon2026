@@ -1,5 +1,3 @@
-// Settings, provider configurations and API keys in chrome.storage.local. Keys sit under a key of their own: they
-// are never exported and never logged.
 import type { ProviderKind } from '../llm/providers';
 import { resolveProfile } from '../llm/profiles';
 import type { LearntFacts } from '../llm/profiles';
@@ -14,25 +12,17 @@ export type Theme = 'system' | 'light' | 'dark';
 export interface Settings {
   defaultMode: PermissionMode;
   defaultModel: ModelRef | null;
-  /** The effort for new conversations on a model that reasons; the latest choice in a picker. */
   reasoning: ReasoningEffort;
   turnCap: number;
-  /** Custom instructions; at most CUSTOM_INSTRUCTIONS_MAX characters reach the prompt. */
   customInstructions: string;
   theme: Theme;
   uiLanguage: UiLanguage;
-  /** 'auto': answer in the language of the user's message. */
   responseLanguage: string;
-  /** The voice model for voice input, from an OpenAI or Gemini provider; null until one is chosen. */
   voiceModel: ModelRef | null;
-  /** The language spoken for voice input, as a BCP 47 tag; 'auto' lets the voice model detect it. */
   dictationLanguage: string;
-  /** The first-use notice for Auto mode was shown. */
   autoNoticeShown: boolean;
-  /** What to do with the tabs the agent opened when a conversation ends. */
   agentTabsOnEnd: 'ask' | 'close' | 'keep';
   onboarded: boolean;
-  /** A glowing border on the pages a working run acts on. */
   pageBorder: boolean;
 }
 
@@ -53,7 +43,6 @@ export const DEFAULT_SETTINGS: Settings = {
   pageBorder: true,
 };
 
-/** Stored settings over the defaults, so a field added later has its default. */
 export function mergeSettings(stored: unknown): Settings {
   return { ...DEFAULT_SETTINGS, ...(stored && typeof stored === 'object' ? (stored as Partial<Settings>) : {}) };
 }
@@ -65,7 +54,6 @@ export const settingsStorage = createStorage<Settings>('nb.settings', DEFAULT_SE
 
 export type { ProviderKind };
 
-/** Overrides of a model's profile; Settings sets the window of the default model, and the checks set the others. */
 export interface ProfileOverrides {
   contextWindow?: number;
   maxOutput?: number;
@@ -75,24 +63,14 @@ export interface ProfileOverrides {
 export interface ModelEntry {
   name: string;
   overrides?: ProfileOverrides;
-  /** Detected from a local server: the window when it is the one the server loaded, else only a lower bound. */
   detectedContext?: number;
-  /** Whether `detectedContext` is the window the server has loaded. */
   detectedLoaded?: boolean;
-  /** Test models found no tool calling; the model cannot be chosen for the agent. */
   noToolCalling?: boolean;
-  /** What the model's API said at the last test; replaced whole at each test. */
   fromApi?: LearntFacts;
-  /** What a probe or a run's fallback found; a field changes only with a new answer. */
   tested?: LearntFacts;
-  /** An older version's probe value, read once as `tested` and not written again. */
   reasoningSupport?: ReasoningSupport;
 }
 
-/**
- * The two records of what was learnt about a model, with an older version's `reasoningSupport` read as `tested`:
- * `none` as "reasons: no", `optional` as "reasons", since that probe never proved None.
- */
 export function learnt(model: ModelEntry): { fromApi?: LearntFacts; tested?: LearntFacts } {
   const legacy =
     model.reasoningSupport && model.tested?.reasons === undefined
@@ -112,15 +90,10 @@ export interface ProviderConfig {
 
 export const providersStorage = createStorage<ProviderConfig[]>('nb.providers', [], { liveUpdate: true });
 
-/** API keys by provider id. Never exported, never logged, never sent anywhere but to their provider. */
 export const keysStorage = createStorage<Record<string, string>>('nb.keys', {}, { liveUpdate: true });
 
 export const LOCAL_KINDS: ReadonlySet<ProviderKind> = new Set(['ollama', 'lmstudio']);
 
-/**
- * A provider with a new base URL. What was learnt about its models describes the old server, so the detected window,
- * the tool-calling mark and the reasoning probe's value are cleared.
- */
 export function withBaseUrl(provider: ProviderConfig, baseUrl: string): ProviderConfig {
   if ((provider.baseUrl ?? '') === baseUrl) return provider;
   return {
@@ -130,11 +103,6 @@ export function withBaseUrl(provider: ProviderConfig, baseUrl: string): Provider
   };
 }
 
-/**
- * Keeps facts a run learnt about a model in its `tested` record, unless the provider's base URL changed since, since
- * they describe the server the run talked to. A window the provider stated below the number the user set replaces that
- * number, in the same write: the provider's own word wins.
- */
 export async function learnFacts(
   providerId: string,
   baseUrl: string | undefined,
@@ -163,7 +131,6 @@ export async function learnFacts(
   );
 }
 
-/** A live conversation's pair in `chrome.storage.session`; only the worker writes it. */
 export const liveKey = (conversationId: string) => `nb.live.${conversationId}`;
 
 export async function getLive(conversationId: string): Promise<LivePair | undefined> {
@@ -193,10 +160,6 @@ export function findModel(
   return provider && model ? { provider, model } : null;
 }
 
-/**
- * The model a conversation uses: the first of `wanted` that is configured and passed the tool test, else the first
- * such model. Null only when there is none. The panel's picker follows the same rule.
- */
 export function usableModel(
   providers: ProviderConfig[],
   ...wanted: Array<ModelRef | null | undefined>
@@ -212,7 +175,6 @@ export function usableModel(
   return null;
 }
 
-/** Whether a configured model reasons: what Test models learnt, else the catalogue. */
 export function capabilityOf(
   providers: ProviderConfig[],
   ref: ModelRef | null | undefined,
@@ -227,10 +189,6 @@ export function capabilityOf(
   }).reasoning;
 }
 
-/**
- * The window a configured model runs at when the user sets none, which Settings shows as "Auto (N)": the profile
- * resolved without the user's window, from what was learnt, the model's API, the catalogue and the local server.
- */
 export function autoWindow(providers: ProviderConfig[], ref: ModelRef | null | undefined): number | undefined {
   const found = findModel(providers, ref);
   if (!found) return undefined;
@@ -247,11 +205,6 @@ export function autoWindow(providers: ProviderConfig[], ref: ModelRef | null | u
   }).contextWindow;
 }
 
-/**
- * A window typed in Settings: null for an empty field (Auto), the number for a whole number of tokens in range, plain
- * or with a separator between groups of three digits (`200,000`, `200.000`, `200 000`), undefined for anything else,
- * which is not stored: a decimal such as `128000.5` is not read as digits.
- */
 export function windowFromText(text: string): number | null | undefined {
   const trimmed = text.trim();
   if (!trimmed) return null;
@@ -260,7 +213,6 @@ export function windowFromText(text: string): number | null | undefined {
   return n >= MIN_CONTEXT_WINDOW && n <= MAX_CONTEXT_WINDOW ? n : undefined;
 }
 
-/** Stores the user's window on a model's entry, or removes it (null) so the model runs at Auto. */
 export async function setContextWindow(ref: ModelRef, contextWindow: number | null): Promise<void> {
   await providersStorage.set(list =>
     list.map(p =>
@@ -282,7 +234,6 @@ export async function setContextWindow(ref: ModelRef, contextWindow: number | nu
   );
 }
 
-/** A site's rule: one map, keyed with `siteOf`, one rule per site. */
 export type SiteRule = 'allow' | 'ask' | 'block';
 
 export interface SiteRuleEntry {
@@ -292,9 +243,6 @@ export interface SiteRuleEntry {
 
 export const siteRulesStorage = createStorage<Record<string, SiteRuleEntry>>('nb.siteRules', {}, { liveUpdate: true });
 
-/**
- * The policy for a classified write: a site's rule decides, otherwise the mode. A pure function of two values.
- */
 export function decideWrite(mode: PermissionMode, rule: 'allow' | 'ask' | undefined): 'run' | 'ask' {
   if (rule) return rule === 'allow' ? 'run' : 'ask';
   return mode === 'auto' ? 'run' : 'ask';

@@ -1,6 +1,3 @@
-// History: "Recent tasks" over the whole panel, one card per conversation with its title on one line and its date under
-// it, with search, and Rename, Export as Markdown and Delete on hover or focus. Opening one shows it in this tab's
-// panel. Titles are text nodes only.
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useState } from 'react';
 import type { ConversationSummary } from '@src/ui/protocol';
@@ -27,7 +24,6 @@ export function HistoryDrawer({
   onOpen: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string, closeAgentTabs: boolean, remember: boolean) => void;
-  /** Export as Markdown. */
   onExport: (id: string) => void;
   agentTabsOnEnd: 'ask' | 'close' | 'keep';
 }) {
@@ -42,7 +38,6 @@ export function HistoryDrawer({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Content
-          // The search takes the focus, so typing filters at once.
           onOpenAutoFocus={e => {
             e.preventDefault();
             (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[type="search"]')?.focus();
@@ -86,14 +81,12 @@ export function HistoryDrawer({
   );
 }
 
-/** A run's status beside the date, when it is one to notice: working in blue, needs you in amber, never red. */
 function statusClass(status: ConversationSummary['status']): string {
   if (status === 'running') return 'text-nb-link';
   if (status === 'awaiting_user' || status === 'interrupted') return 'text-nb-warning-text';
   return '';
 }
 
-/** The colour of a task's outcome: green done, amber partly, red not done, gray otherwise. */
 function dotClass(outcome: NonNullable<ConversationSummary['card']>['outcome'] | undefined): string {
   if (outcome === 'success') return 'bg-nb-positive';
   if (outcome === 'partial') return 'bg-nb-warning';
@@ -101,7 +94,6 @@ function dotClass(outcome: NonNullable<ConversationSummary['card']>['outcome'] |
   return 'bg-nb-border';
 }
 
-/** When it last changed, short: the time today, else the day. */
 function when(iso: string): string {
   const date = new Date(iso);
   const language = currentLanguage().replace('_', '-');
@@ -110,7 +102,6 @@ function when(iso: string): string {
     : date.toLocaleDateString(language, { day: 'numeric', month: 'short' });
 }
 
-/** The day a conversation last changed, in the UI language: "October 6, 2026", "2026年10月6日". */
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(currentLanguage().replace('_', '-'), {
     year: 'numeric',
@@ -233,7 +224,6 @@ function HistoryRow({
         ) : null}
       </button>
       {confirming && item.agentTabs > 0 && agentTabsOnEnd === 'ask' ? (
-        // Ending a conversation asks once whether to close the tabs the agent opened.
         <span className="flex flex-col gap-1 text-xs">
           <span>
             {item.agentTabs === 1 ? t('history.closeAgentTab') : t('history.closeAgentTabs', { count: item.agentTabs })}
@@ -249,7 +239,6 @@ function HistoryRow({
               {t('history.keepTabs')}
             </button>
           </span>
-          {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
           <label className="flex items-center gap-1">
             <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
             {t('history.remember')}

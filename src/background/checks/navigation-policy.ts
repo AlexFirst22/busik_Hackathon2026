@@ -1,6 +1,3 @@
-// Navigate, tabs open and close, and the navigation policy: a URL checked before any command is sent, a request blocked
-// at the network, and a page detected after it committed. 127.0.0.1 plays the denied site; the server's request
-// counters prove what reached it.
 import type { Result, TabsData } from '@src/browser-control';
 import { FIXTURE_CROSS_ORIGIN, FIXTURE_ORIGIN, FIXTURE_PORT } from '../fixtures-config';
 import { layer } from '../layer';
@@ -22,7 +19,6 @@ defineCheck({
     const out: Record<string, unknown> = {};
     const code = (r: Result) => r.error?.code ?? 'ok';
     try {
-      // Blocked schemes need no list.
       await session.setUrlPolicy({ allow: [], deny: [] });
       await withTab(`${FIXTURE_ORIGIN}/network.html`, async tab => {
         await attach(tab.tabId);
@@ -35,12 +31,10 @@ defineCheck({
         await session.setUrlPolicy({ allow: [], deny: ['127.0.0.1'] });
         await resetRequests();
 
-        // Layer 1: a denied URL is refused before any command.
         const direct = await session.call('navigate', { url: `${FIXTURE_CROSS_ORIGIN}/network-landed.html` });
         assert(code(direct) === 'URL_NOT_ALLOWED', `direct: ${direct.text}`);
         out.direct = direct.text;
 
-        // Layer 3: an allowed URL that redirects to the denied site; the hop is stopped, the page stays.
         const redirect = await session.call('navigate', {
           url: `${FIXTURE_ORIGIN}/redirect?to=${encodeURIComponent(`${FIXTURE_CROSS_ORIGIN}/network-landed.html`)}`,
         });
@@ -49,14 +43,12 @@ defineCheck({
         assert(stayed === `${FIXTURE_ORIGIN}/network.html`, `page after blocked redirect: ${stayed}`);
         out.redirect = redirect.text;
 
-        // Layer 3 for a navigation started by page script; reported in the next result.
         await evaluate(tab.tabId, undefined, `location.href = '${FIXTURE_CROSS_ORIGIN}/network-landed.html'; 1`);
         await sleep(800);
         const next = await session.call('tabs', { action: 'list' });
         assert(/policy: URL_NOT_ALLOWED/.test(next.text), `script navigation not reported: ${next.text}`);
         out.script = next.text;
 
-        // An allowed navigation works and waits for readiness.
         const allowed = await session.call('navigate', {
           url: `${FIXTURE_ORIGIN}/network-landed.html`,
           observe: 'full',
@@ -65,7 +57,6 @@ defineCheck({
         assert(allowed.page?.snapshot?.includes('Landed after the redirect'), 'observe full returns the outline');
         out.allowed = allowed.text.split('\n')[0];
 
-        // Back and forward are checked against the history entry first.
         const back = await session.call('navigate', { action: 'back' });
         assert(back.ok, `back: ${back.text}`);
         const forward = await session.call('navigate', { action: 'forward' });
@@ -80,7 +71,6 @@ defineCheck({
         );
       });
 
-      // Layer 1 on history, and layer 3 or 4 on a back-forward restore started by script.
       await session.setUrlPolicy({ allow: [], deny: [] });
       await withTab(`${FIXTURE_CROSS_ORIGIN}/network.html`, async tab => {
         await attach(tab.tabId);
@@ -98,7 +88,6 @@ defineCheck({
         out.history = { back: back.text, report: report.text, url, deniedHits: await deniedHits() };
       });
 
-      // tabs open is checked first, and starts blank so layer 3 covers its first request.
       const opened = await session.call('tabs', { action: 'open', url: `${FIXTURE_CROSS_ORIGIN}/index.html` });
       assert(code(opened) === 'URL_NOT_ALLOWED', `open denied: ${opened.text}`);
       const ok = await session.call('tabs', { action: 'open', url: `${FIXTURE_ORIGIN}/index.html` });

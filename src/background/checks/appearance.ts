@@ -1,8 +1,3 @@
-// The look of the extension's pages in the light and the dark theme: the empty panel, the panel with a write card
-// open, Recent tasks, Settings and the welcome page. Headless Chrome keeps its window size, so the panel is captured at
-// the window's width; keyboard-a11y checks the narrow layout. The check returns the images for a person to look at; it
-// asserts that the card appeared and that the composer is as high after a message is sent as when the panel opened,
-// wide and narrow.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -39,8 +34,6 @@ defineCheck({
     const images: Record<string, string | number[]> = {};
     const composerHeight = async () =>
       Math.round(((await panel(page.id!, 'layout')) as unknown as { composerHeight: number }).composerHeight);
-    // The composer at the window's width and at a side panel's width (about 220 CSS pixels, by zoom, as in
-    // panel-tabs).
     const wideAndNarrow = async () => {
       const wide = await composerHeight();
       const { innerWidth } = (await panel(page.id!, 'layout')) as unknown as { innerWidth: number };

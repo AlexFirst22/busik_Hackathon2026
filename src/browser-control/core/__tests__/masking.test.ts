@@ -7,6 +7,7 @@ import { buildFrameTree, renderLines } from '../perception/outline';
 import { buildObservation } from '../perception/observe';
 import { redactArgs } from '../redact';
 import {
+  isSecretField,
   isSensitiveField,
   isSensitiveLabel,
   isSensitiveOption,
@@ -233,7 +234,6 @@ describe('request URLs in evidence', () => {
 });
 
 describe('options of a select in the outline', () => {
-  // A listbox (a select with size) holding the given option labels, with the given attributes.
   const frameWith = (labels: string[], autocomplete?: string): FrameCapture => {
     const ax = (id: string, role: string, name: string, extra: Partial<AXNode> = {}): AXNode => ({
       nodeId: id,
@@ -276,5 +276,14 @@ describe('options of a select in the outline', () => {
     expect(sensitive.filter(l => l === 'option "••••••" (masked)')).toHaveLength(2);
     expect(sensitive).toContain('option "Visa ending 1111"');
     expect(sensitive.join('\n')).not.toMatch(/4111 1111|482913/);
+  });
+});
+
+describe('secret fields in the languages of the target sites', () => {
+  it('recognizes localized password, card and one-time code fields', () => {
+    const state = (name: string) => ({ tag: 'input', type: 'text', name }) as Parameters<typeof isSecretField>[0];
+    for (const label of ['Heslo', 'Passwort', 'Пароль', 'Číslo karty', 'Overovací kód', 'Код подтверждения'])
+      expect(isSecretField(state('field'), label)).toBe(true);
+    expect(isSecretField(state('field'), 'Priezvisko')).toBe(false);
   });
 });

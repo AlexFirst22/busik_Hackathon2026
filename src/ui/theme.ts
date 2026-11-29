@@ -1,5 +1,3 @@
-// The theme: system, light or dark, applied with Tailwind's `dark` class.
-// public/theme-init.js applies the stored choice before first paint; this module keeps it current.
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 const KEY = 'nb.theme';
@@ -24,7 +22,6 @@ export function applyTheme(pref: ThemePreference): void {
   document.documentElement.classList.toggle('dark', dark);
 }
 
-/** Follows the system's scheme while the preference is "system". */
 export function watchSystemTheme(): () => void {
   const listener = () => {
     if (storedTheme() === 'system') applyTheme('system');

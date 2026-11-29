@@ -1,4 +1,3 @@
-// The read-only tools: snapshot, find, read, screenshot. Observation is read-only.
 import { LayerError } from '../../protocol/errors';
 import type { FindArgs, ReadArgs, ScreenshotArgs, SnapshotArgs } from '../../protocol/schemas';
 import type { FindMatch, ScreenshotData, SnapshotData } from '../../protocol/results';
@@ -19,10 +18,8 @@ import type { FrameRecord } from '../ports';
 import { rememberSecret } from '../redact';
 import { quote } from '../text';
 
-/** A capture is reused by read-only helpers only right after it, with no action in between. */
 const REUSE_MS = 2_000;
 
-/** The refs with the print this observation showed for each. */
 function shownOf(observation: Observation, refs: string[]): Array<[string, Shown]> {
   return refs.flatMap(ref => {
     const what = observation.shown.get(ref);
@@ -30,7 +27,6 @@ function shownOf(observation: Observation, refs: string[]): Array<[string, Shown
   });
 }
 
-/** Captures the tab and builds an observation. Does not change the session's known set. */
 export async function observeTab(
   ctx: ToolContext,
   options: { mode?: 'interactive' | 'all'; scope?: RefRecord; window?: 'viewport' | 'near' | 'page' } = {},
@@ -64,12 +60,10 @@ export async function observeTab(
   return observation;
 }
 
-/** The last full observation if it may be reused, else a new one. */
 export async function recentObservation(ctx: ToolContext): Promise<Observation> {
   const tab = ctx.tab();
   const last = tab.last;
   if (last && last.actionSeq === tab.actionSeq && Date.now() - last.at < REUSE_MS && tab.attachment) {
-    // Reuse only if no frame has loaded a new document since (a reload by the page or the user is not an action).
     const frames = await tab.attachment.topology.frames();
     const loaders = new Map(frames.map(f => [f.frameId, f.loaderId]));
     if (last.loaders.every(([frameId, loaderId]) => loaders.get(frameId) === loaderId)) return last.observation;
@@ -87,8 +81,6 @@ export async function snapshot(
   const observation = await observeTab(ctx, { mode: args.mode, scope, window: args.window });
   const previous = ctx.session.seen.get(tab.tabId);
   if (scope) ctx.session.known.add(tab.tabId, shownOf(observation, observation.refs));
-  // A full outline, or a diff against it, leaves the known set equal to the fresh outline's refs: refs added by a
-  // diff are accepted, refs it removed are not.
   else ctx.session.known.replace(tab.tabId, shownOf(observation, observation.refs));
   tab.rev++;
   const notices = [...observation.notices];
@@ -106,7 +98,6 @@ export async function snapshot(
   if (as === 'diff' && !scope && previous) {
     const ops = diffLines(previous.lines, lines);
     const changedLines = ops ? ops.filter(o => o.op !== 'keep').length : Infinity;
-    // A diff larger than half the outline is no saving: the full outline is returned instead.
     if (ops && changedLines <= Math.max(10, lines.length / 2)) {
       const diff = renderDiff(ops, previous.rev);
       return {
@@ -176,7 +167,6 @@ export async function find(ctx: ToolContext, args: FindArgs): Promise<ToolOutcom
   );
   const limit = args.limit ?? 20;
   const shown = matches.slice(0, limit);
-  // The baseline is what this observation shows, even when it is a reused one.
   ctx.session.known.add(
     tab.tabId,
     shownOf(
@@ -237,17 +227,13 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
     );
     if (!quad) throw new LayerError('NOT_VISIBLE', `${args.ref} has no box to capture`);
     const b = quadBounds(quad);
-    // Page.captureScreenshot clips in document coordinates; quads are viewport coordinates.
     clip = { x: b.x + scroll.x, y: b.y + scroll.y, width: Math.max(1, b.width), height: Math.max(1, b.height) };
     origin = { x: clip.x, y: clip.y };
   } else if (args.fullPage) {
     origin = { x: 0, y: 0 };
   }
-  // The outline says which field values are masked; the image hides the same ones.
   const observation = await recentObservation(ctx);
   const shot = await attachment.page.screenshot({ fullPage: !args.ref && args.fullPage, clip });
-  // A clipped image is as wide as its clip. A viewport image is as wide as the viewport with its scrollbar, which
-  // the layout viewport of Page.getLayoutMetrics leaves out, so that width is read in the page (the probe).
   let cssWidth = clip?.width;
   if (cssWidth === undefined) {
     cssWidth = args.fullPage
@@ -260,7 +246,6 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
     const hidden = [...hiddenNodes(observation.tree), ...observation.unplaced];
     base64 = await blankBoxes(base64, await boxesOf(ctx, hidden, frames, origin, true), scale);
   } catch (error) {
-    // The next screenshot captures afresh rather than reuse an observation the page has moved on from.
     tab.last = undefined;
     throw new LayerError(
       'CAPTURE_FAILED',
@@ -269,7 +254,6 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
   }
   let labelled = 0;
   if (args.labels) {
-    // Only what the image shows is presented: a ref outside a cropped image keeps the baseline it had.
     const image = clip ?? { width: shot.width / scale, height: shot.height / scale };
     const boxes = presentedBoxes(await boxesOf(ctx, observation.entries.slice(0, 300), frames, origin), image);
     labelled = boxes.length;
@@ -290,7 +274,6 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
   };
 }
 
-/** Nodes a screenshot paints over: masked values and options, and frames whose content was not captured or placed. */
 function hiddenNodes(roots: ONode[]): Array<{ frameId: string; backendNodeId: number }> {
   const out: Array<{ frameId: string; backendNodeId: number }> = [];
   const walk = (n: ONode) => {
@@ -302,11 +285,6 @@ function hiddenNodes(roots: ONode[]): Array<{ frameId: string; backendNodeId: nu
   return out;
 }
 
-/**
- * The boxes of the given nodes in CSS pixels relative to the image's top-left. With `required` (the nodes a
- * screenshot paints over), a node without a box must still be in its document, where it is not shown; one that has
- * left it was re-rendered after the capture, and its replacement may show the value, so the image fails.
- */
 async function boxesOf<T extends { frameId: string; backendNodeId: number; ref?: string }>(
   ctx: ToolContext,
   nodes: T[],
@@ -340,7 +318,6 @@ async function boxesOf<T extends { frameId: string; backendNodeId: number; ref?:
   return boxes.filter((b): b is NonNullable<typeof b> => b !== null && b.width > 0 && b.height > 0);
 }
 
-/** Whether a node is still in its frame's document (read in the probe's world, which the page cannot change). */
 async function inDocument(ctx: ToolContext, frame: FrameRecord, backendNodeId: number): Promise<boolean> {
   const probe = ctx.tab().probe;
   if (!probe) return false;

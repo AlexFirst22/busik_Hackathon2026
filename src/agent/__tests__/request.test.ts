@@ -148,11 +148,9 @@ describe('the page header', () => {
       (e): e is EntryOf<'message'> => e.type === 'message' && e.appOwned?.kind === 'header',
     );
     expect(headers).toHaveLength(3);
-    // Append-only: request N+1 begins with request N, message for message.
     for (let i = 1; i < scripted.calls.length; i++) {
       const before = scripted.calls[i - 1].prompt;
       const after = scripted.calls[i].prompt;
-      // The last message of request N is a user message; in request N+1 it is whole and unchanged.
       expect(after.slice(0, before.length)).toEqual(before);
     }
   });
@@ -180,7 +178,6 @@ describe('the first turn of a run', () => {
       attached: { kind: 'outline', label: 'tab 1 rev 4' },
     });
     expect(JSON.stringify(scripted.calls[0].prompt)).toContain('[a1] button');
-    // The panel is sent the message again, with the page read as the run's first step.
     expect(events).toContainEqual({
       type: 'message_end',
       entry: expect.objectContaining({

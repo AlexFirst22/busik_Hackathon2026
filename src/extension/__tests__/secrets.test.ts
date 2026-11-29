@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Result, Session } from '@src/browser-control';
 import { SecretVault } from '../secrets';
 
-/** A session on one tab at `url`; only what the vault reads. */
 function fakeSession(url: string) {
   const session = { activeTabId: 7, secretInput: false, controller: { registry: { get: () => undefined } } };
   vi.stubGlobal('chrome', { tabs: { get: async () => ({ id: 7, url }) } });

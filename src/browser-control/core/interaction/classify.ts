@@ -1,17 +1,19 @@
-// The sensitivity classifier: deterministic, from the accessible name and structural facts.
-// It answers what the action will do; for forms, whether it will submit one. It follows the ideas of huashu-chrome's
-// payment gate (vocabulary, and a money amount next to a generic confirmation label), written independently, and is
-// deliberately kept at that scope for the first version: vocabulary, money next to a generic label, form ownership
-// and HTML implicit submission, with no wider heuristics (the user's direction, 2026-10-04).
-// The vocabulary errs toward inclusion: a false positive costs one prompt, a false negative an irreversible action.
 import type { SensitiveCategory } from '../../protocol/results';
 import type { FormFacts } from '../../probe';
 import { quote } from '../text';
 
-/** Builds a case-insensitive matcher: English phrases match on word boundaries, Chinese phrases anywhere. */
-function vocabulary(english: string[], chinese: string[]): RegExp {
-  const words = english.map(w => w.trim().split(/\s+/).join('\\s*'));
-  return new RegExp(`\\b(?:${words.join('|')})\\b|${chinese.join('|')}`, 'i');
+const WORD_CHAR = '[\\p{L}\\p{N}]';
+
+function phrases(words: string[]): string {
+  return words.map(w => w.trim().split(/\s+/).join('\\s*')).join('|');
+}
+
+function vocabulary(words: string[], chinese: string[]): RegExp {
+  return new RegExp(`(?<!${WORD_CHAR})(?:${phrases(words)})(?!${WORD_CHAR})|${chinese.join('|')}`, 'iu');
+}
+
+function leadingWord(words: string[]): RegExp {
+  return new RegExp(`^(?:${phrases(words)})(?!${WORD_CHAR})`, 'iu');
 }
 
 export const PAY_WORDS = vocabulary(
@@ -36,6 +38,42 @@ export const PAY_WORDS = vocabulary(
     'confirm and pay',
     'transfer money',
     'top up',
+    'zaplat\\p{L}*',
+    'uhradi\\p{L}*',
+    'kúpiť',
+    'koupit',
+    'prejsť k platbe',
+    'pokračovať k platbe',
+    'přejít k platbě',
+    'k pokladni',
+    'k pokladně',
+    'objednať s povinnosťou platby',
+    'objednat s povinností platby',
+    'bezahlen',
+    'jetzt bezahlen',
+    'kaufen',
+    'jetzt kaufen',
+    'zur kasse',
+    'zahlungspflichtig bestellen',
+    'kostenpflichtig bestellen',
+    'оплатить',
+    'заплатить',
+    'купить',
+    'перейти к оплате',
+    'оформить заказ',
+    'оплатити',
+    'сплатити',
+    'купити',
+    'перейти до оплати',
+    'zapłać',
+    'zapłacić',
+    'kup teraz',
+    'kupić',
+    'przejdź do płatności',
+    'fizetés',
+    'fizetek',
+    'megvásárol',
+    'vásárlás',
   ],
   ['付款', '支付', '购买', '下单', '结账', '结算', '充值', '订阅', '转账', '捐款'],
 );
@@ -56,6 +94,26 @@ export const DELETE_WORDS = vocabulary(
     'cancel membership',
     'cancel order',
     'close account',
+    'odstrániť',
+    'odstranit',
+    'vymazať',
+    'vymazat',
+    'zmazať',
+    'smazat',
+    'zrušiť účet',
+    'zrušit účet',
+    'zrušiť registráciu',
+    'zrušiť objednávku',
+    'zrušit objednávku',
+    'löschen',
+    'entfernen',
+    'kündigen',
+    'удалить',
+    'видалити',
+    'usuń',
+    'usunąć',
+    'törlés',
+    'töröl',
   ],
   ['删除', '移除', '清空', '注销', '取消订阅'],
 );
@@ -74,19 +132,103 @@ export const SUBMIT_WORDS = vocabulary(
     'create',
     'approve',
     'reject',
+    'sign',
+    'odoslať',
+    'odoslat',
+    'odeslat',
+    'potvrdiť',
+    'potvrdit',
+    'uložiť',
+    'uložit',
+    'registrovať',
+    'zaregistrovať',
+    'registrovat',
+    'zaregistrovat',
+    'podať žiadosť',
+    'podat žádost',
+    'podpísať',
+    'podepsat',
+    'absenden',
+    'abschicken',
+    'senden',
+    'bestätigen',
+    'speichern',
+    'registrieren',
+    'einreichen',
+    'unterschreiben',
+    'отправить',
+    'подтвердить',
+    'сохранить',
+    'зарегистрироваться',
+    'подать заявление',
+    'подать заявку',
+    'подписать',
+    'надіслати',
+    'підтвердити',
+    'зберегти',
+    'зареєструватися',
+    'підписати',
+    'wyślij',
+    'zatwierdź',
+    'zapisz',
+    'zarejestruj',
+    'podpisz',
+    'küldés',
+    'elküld',
+    'mentés',
+    'regisztráció',
+    'aláír',
   ],
   ['提交', '发送', '发布', '确认', '保存', '更新', '创建', '批准', '拒绝', '驳回'],
 );
-/** A cookie banner's refusal ("Reject all", "Reject cookies"), which is not a write although "reject" is. */
 export const COOKIE_REJECT = /cookie|^reject\s+all$|^(?:拒绝所有|全部拒绝|拒绝全部)$/i;
-/** Granting access: protected, like a payment. */
 export const GRANT_WORDS = vocabulary(
-  ['authorize', 'authorise', 'allow access', 'grant access', 'give access'],
+  [
+    'authorize',
+    'authorise',
+    'allow access',
+    'grant access',
+    'give access',
+    'povoliť prístup',
+    'udeliť prístup',
+    'povolit přístup',
+    'zugriff erlauben',
+    'zugriff gewähren',
+    'разрешить доступ',
+    'предоставить доступ',
+    'надати доступ',
+    'zezwól na dostęp',
+  ],
   ['授权', '允许访问', '授予访问'],
 );
-/** An affirmative label, which grants access on a consent page; "Allow" alone elsewhere is a cookie banner's. */
-export const AFFIRMATIVE = /^(?:allow|continue|accept|approve|agree|yes|允许|继续|接受|同意|批准)(?:\b|$)/i;
-/** The address path of a consent page. */
+export const AFFIRMATIVE = leadingWord([
+  'allow',
+  'continue',
+  'accept',
+  'approve',
+  'agree',
+  'yes',
+  'povoliť',
+  'povolit',
+  'súhlasím',
+  'souhlasím',
+  'prijať',
+  'přijmout',
+  'erlauben',
+  'zustimmen',
+  'akzeptieren',
+  'разрешить',
+  'принять',
+  'согласен',
+  'дозволити',
+  'zezwól',
+  'akceptuję',
+  '允许',
+  '继续',
+  '接受',
+  '同意',
+  '批准',
+]);
 const CONSENT_PATH = /oauth|authori[sz]e|consent/i;
 
 function onConsentPage(url: string | undefined): boolean {
@@ -97,19 +239,45 @@ function onConsentPage(url: string | undefined): boolean {
     return false;
   }
 }
-/** A generic confirmation label: pay when a money amount is next to it. */
-export const GENERIC_CONFIRM =
-  /^(?:confirm|ok|okay|continue|next|proceed|agree|submit|yes|确认|确定|继续|下一步)(?:\b|$)/i;
+export const GENERIC_CONFIRM = leadingWord([
+  'confirm',
+  'ok',
+  'okay',
+  'continue',
+  'next',
+  'proceed',
+  'agree',
+  'submit',
+  'yes',
+  'potvrdiť',
+  'potvrdit',
+  'pokračovať',
+  'pokračovat',
+  'ďalej',
+  'další',
+  'weiter',
+  'fortfahren',
+  'bestätigen',
+  'продолжить',
+  'далее',
+  'подтвердить',
+  'продовжити',
+  'далі',
+  'dalej',
+  'kontynuuj',
+  'tovább',
+  '确认',
+  '确定',
+  '继续',
+  '下一步',
+]);
 const DELETE_CLASSES = /(^|[\s_-])(delete|remove|destroy|trash|discard)([\s_-]|$)/i;
 
 export interface ClassifyInput {
-  /** activate: a click, or Enter/Space on a focused button or link; enter: Enter in a field or submit:true. */
   mode: 'activate' | 'enter';
-  /** The accessible name read during revalidation. */
   name: string;
   role: string;
   facts: FormFacts;
-  /** The address of the frame the element is in, for the consent-page rule of `grant`. */
   url?: string;
 }
 
@@ -120,7 +288,6 @@ export interface Classification {
 
 function byName(name: string, money: string, url?: string): Classification | null {
   if (PAY_WORDS.test(name)) return { category: 'pay', reason: `the name ${quote(name)} is payment vocabulary` };
-  // Grant before submit, so a consent form's submit button is a grant.
   if (GRANT_WORDS.test(name)) return { category: 'grant', reason: `the name ${quote(name)} grants access` };
   if (AFFIRMATIVE.test(name.trim()) && onConsentPage(url)) {
     return { category: 'grant', reason: `${quote(name)} on a consent page` };
@@ -133,10 +300,6 @@ function byName(name: string, money: string, url?: string): Classification | nul
   return null;
 }
 
-/**
- * Whether Enter in a field submits its form owner (HTML implicit submission): the form has a default button that is
- * not disabled, or no submit button at all and at most one field that blocks implicit submission.
- */
 export function enterSubmits(facts: FormFacts): boolean {
   const form = facts.form;
   if (!form) return false;
@@ -148,7 +311,6 @@ export function classify(input: ClassifyInput): Classification {
   const { facts } = input;
   const name = input.name.trim();
   if (input.mode === 'enter') {
-    // Enter in a text field with no form sends what it holds in chat, comment and message boxes (item 6).
     if (!facts.form && facts.textEntry && !facts.searchField) {
       return {
         category: 'submit',
@@ -156,9 +318,6 @@ export function classify(input: ClassifyInput): Classification {
       };
     }
     if (!facts.form || !enterSubmits(facts)) return { category: null, reason: 'Enter does not submit a form here' };
-    // The default button's name says what the submission does; a search form is exempt from submit only, so pay
-    // and delete still need the user, as they would for a click on that button. Both its accessible name and the
-    // probe's approximation are checked: either one is enough.
     const names = [facts.form.defaultButton?.accessibleName, facts.form.defaultButton?.name].filter(
       (n): n is string => !!n,
     );

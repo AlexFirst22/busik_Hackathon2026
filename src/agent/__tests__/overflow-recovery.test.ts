@@ -1,4 +1,3 @@
-// Steps 3 and 4 of context management and a request refused for its size, with the context-set cases that need them.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -24,10 +23,6 @@ afterEach(async () => {
 type Prompt = Array<{ role: string; content: unknown }>;
 const size = (prompt: Prompt) => JSON.stringify(prompt).length / 4;
 
-/**
- * A provider that refuses a request over `limit` tokens, as a server whose real window is smaller, stating the limit
- * as chat completions does, or, with `silent`, stating none.
- */
 function provider(
   limit: number,
   script: (call: ScriptedCall, turn: number) => ScriptedReply,
@@ -141,7 +136,6 @@ describe('a request the provider refuses for its size', () => {
       type: 'message',
       message: { role: 'user', parts: [{ type: 'text', text: 'Read the listings.' }] },
     });
-    // The profile says 64k; the server takes 14k.
     const { fn, refused } = provider(14_000, (_call, i) => ({
       text: `Reading ${i}. `.repeat(40),
       toolCalls:
@@ -149,7 +143,6 @@ describe('a request the provider refuses for its size', () => {
           ? [{ name: 'read', input: {}, id: `r${i}` }]
           : [{ name: 'done', input: { outcome: 'success', summary: 'Read.' }, id: 'd' }],
     }));
-    // A short tool list: the fake server counts the prompt and not the tool definitions.
     const short = [
       'find',
       'screenshot',
@@ -170,7 +163,6 @@ describe('a request the provider refuses for its size', () => {
     expect(end).toMatchObject({ status: 'done' });
     expect(refused.length).toBeGreaterThan(0);
     expect(refused.length).toBeLessThan(4);
-    // The refusal states 14,000: the run's window, kept on the model's entry.
     expect(loop.window).toBeLessThanOrEqual(14_000);
     expect(model.profile.contextWindow).toBe(14_000);
     expect(model.learn).toHaveBeenCalledWith({ contextWindow: 14_000 });
@@ -234,18 +226,14 @@ describe('a request the provider refuses for its size', () => {
   it('takes a stated limit once, with its output limit; a second refusal goes the estimate way', async () => {
     const c = await createConversation({ mode: 'auto' });
     await appendEntry(c.id, { type: 'message', message: { role: 'user', parts: [{ type: 'text', text: 'Hi.' }] } });
-    // States 20,000, then refuses again: a server whose real limit is lower than it says.
     const fn = (): ScriptedReply => ({
       error: Object.assign(new Error("This model's maximum context length is 20000 tokens."), { statusCode: 400 }),
     });
     const { loop, model, scripted } = loopFor(c.id, fn, new FakeLayer(), 65_536);
-    // Nothing in this short conversation can be compacted, so the second refusal ends the run.
     expect((await loop.run()).reason).toBe(CONTEXT_LIMIT);
     expect(model.profile.contextWindow).toBe(20_000);
     expect(model.learn).toHaveBeenCalledTimes(1);
-    // The output limit follows the stated window: a quarter of 20,000.
     expect(scripted.calls[1].maxOutputTokens).toBe(5000);
-    // The second refusal lowered the window from the request's estimate.
     expect(loop.window).toBeLessThan(20_000);
   });
 
@@ -273,7 +261,6 @@ describe('a request the provider refuses for its size', () => {
     const { loop, scripted, model } = loopFor(c.id, fn, new FakeLayer(), 65_536);
     const end = await loop.run();
     expect(end.reason).toBe(CONTEXT_LIMIT);
-    // The stated 6,000 is the window: the request is seen not to fit and is not sent again.
     expect(model.profile.contextWindow).toBe(6_000);
     expect(refused.length).toBe(1);
     for (const call of scripted.calls) expect(JSON.stringify(call.prompt)).toContain(long.slice(0, 200));
@@ -288,7 +275,6 @@ describe('the context set', () => {
       message: { role: 'user', parts: [{ type: 'text', text: 'Pay my bills.' }] },
     });
     let asked = false;
-    // 7,000: room for the system prompt with the plan and form rules, and still far below what the run sends.
     const { fn, refused: refusedAsk } = provider(7_000, (_call, i) => {
       if (i === 0)
         return {
@@ -303,7 +289,6 @@ describe('the context set', () => {
         return ok('ask_user · the user continued\nanswer: only the personal one');
       },
     });
-    // A short tool list, so the server's count and the loop's estimate are close.
     const short = [
       'find',
       'screenshot',
@@ -333,7 +318,6 @@ describe('the context set', () => {
     );
     const question = last.findIndex(m => m.includes('Which account should I use?'));
     expect(question).toBeGreaterThan(0);
-    // Still the agent's ask_user call, with its answer right after it.
     expect(last[question]).toContain('"toolName":"ask_user"');
     expect(last[question + 1]).toContain('only the personal one');
   });
@@ -344,13 +328,11 @@ describe('the context set', () => {
       type: 'message',
       message: { role: 'user', parts: [{ type: 'text', text: 'Read everything.' }] },
     });
-    // Replies of four calls each: step 3's six messages fall inside a reply.
     const { fn } = provider(20_000, (_call, i) =>
       i < 10
         ? { toolCalls: [0, 1, 2, 3].map(k => ({ name: 'read', input: { ref: `a${k}` }, id: `r${i}-${k}` })) }
         : { toolCalls: [{ name: 'done', input: { outcome: 'success', summary: 'ok' }, id: 'd' }] },
     );
-    // Each call reads its own tab, so elision keeps four large results: only step 3 makes them fit.
     let rev = 0;
     const tabs: FakeLayer = new FakeLayer({
       read: args => {

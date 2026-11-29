@@ -1,6 +1,3 @@
-// Conversations as append-only entry trees. The active branch is the path from the root to the conversation's leaf.
-// Each write is awaited until its transaction completes, so an entry the caller was told about is on disk (the intent
-// record before a mutation relies on this).
 import { db } from './db';
 import type { Conversation, Entry, EntryBody, PermissionMode, RunRecord, StoredBlob } from './types';
 
@@ -14,17 +11,12 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
-/** A title from the user's first message: its start, on one line. */
 export function titleFrom(text: string): string {
   const line = text.replace(/\s+/g, ' ').trim();
   if (line.length <= TITLE_LENGTH) return line;
   return `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…`;
 }
 
-/**
- * A record without the model field that older versions stored (the model now lives with the live conversation):
- * writes spread the stored record, so the field is dropped on the next write.
- */
 function current(record: Conversation): Conversation {
   if (!('model' in record)) return record;
   const copy = { ...record } as Conversation & { model?: unknown };
@@ -56,7 +48,6 @@ export async function getConversation(id: string): Promise<Conversation | undefi
   return (await db()).get('conversations', id);
 }
 
-/** Newest first. A query matches the title, case-insensitively. */
 export async function listConversations(query?: string): Promise<Conversation[]> {
   const all = await (await db()).getAllFromIndex('conversations', 'updatedAt');
   const q = query?.trim().toLowerCase();
@@ -82,7 +73,6 @@ export async function updateConversation(
   return next;
 }
 
-/** Deletes a conversation with its entries, attachments and run record. */
 export async function deleteConversation(id: string): Promise<void> {
   const database = await db();
   const tx = database.transaction(['conversations', 'entries', 'blobs', 'runs'], 'readwrite');
@@ -95,10 +85,6 @@ export async function deleteConversation(id: string): Promise<void> {
   await tx.done;
 }
 
-/**
- * Appends an entry under `parentId` (default: the current leaf) and makes it the leaf, in one transaction.
- * Resolves once the transaction is complete.
- */
 export async function appendEntry<T extends EntryBody>(
   conversationId: string,
   body: T,
@@ -125,7 +111,6 @@ export async function appendEntry<T extends EntryBody>(
   return entry;
 }
 
-/** Replaces an entry in place (used for entries that are updated as they complete, never for messages sent). */
 export async function putEntry(entry: Entry): Promise<void> {
   await (await db()).put('entries', entry);
 }
@@ -134,7 +119,6 @@ export async function getEntries(conversationId: string): Promise<Entry[]> {
   return (await db()).getAllFromIndex('entries', 'conversationId', conversationId);
 }
 
-/** The path from the root to `leafId` (default: the conversation's leaf), oldest first. */
 export async function activeBranch(conversationId: string, leafId?: string | null): Promise<Entry[]> {
   const conversation = await getConversation(conversationId);
   const leaf = leafId !== undefined ? leafId : (conversation?.leafId ?? null);

@@ -1,5 +1,3 @@
-// Pointer actions: click, hover, scroll.
-// Pipeline: resolve and revalidate → actionability (all retries here) → dispatch once → receipt and page state.
 import { LayerError } from '../../protocol/errors';
 import type { ClickArgs, HoverArgs, ScrollArgs, Target } from '../../protocol/schemas';
 import type { ActionReceipt } from '../../protocol/results';
@@ -18,7 +16,6 @@ import type { DialogInfo } from '../interaction/pointer';
 import { withPageState } from './navigate';
 import { dialogDetail } from '../text';
 
-/** Runs fn with a resolved target and always releases the probe's handle on it. */
 export async function withTarget<T>(
   ctx: ToolContext,
   target: Target,
@@ -36,16 +33,11 @@ export async function withTarget<T>(
   }
 }
 
-/**
- * Releases the probe's handle on a target. A dialog the action opened blocks the renderer, and the command would
- * only be answered when the dialog closes: it is sent and not waited for, so the result is not held back.
- */
 export async function releaseTarget(ctx: ToolContext, target: ResolvedTarget): Promise<void> {
   const released = ctx.tab().probe?.release(target.frame, target.objectId);
   if (!ctx.tab().dialog) await released;
 }
 
-/** Blocks every action while a modal is open on the tab. */
 export function assertNoModal(ctx: ToolContext): void {
   const pending = ctx.tab().pending;
   if (pending.length) {
@@ -66,20 +58,16 @@ export async function click(ctx: ToolContext, args: ClickArgs): Promise<ToolOutc
   return withTarget(ctx, args.target, async first => {
     const prepare = async (target: ResolvedTarget) => {
       const actionable = await waitForActionable(ctx, target, { pointer: true, budgetMs: args.timeoutMs });
-      // A click on a frame element lands on whatever the frame shows at that point, which nobody classified.
       if (FRAME_TAGS.includes(actionable.state.tag)) {
         throw new LayerError(
           'NOT_INTERACTABLE',
           `${target.description} is a frame: a click on it would land on its content. Click an element inside it by its own ref.`,
         );
       }
-      // Policy layer 2: a link or submit button whose destination is not allowed is refused before dispatch.
       await preflightNavigation(ctx, target.frame, target.objectId, 'activate', target.description);
       return { target, actionable };
     };
     const prepared = await prepare(first);
-    // One approval is for one activation: a double or triple click on a sensitive target is refused before
-    // the user is asked, since the prompt would describe one click.
     if ((args.count ?? 1) > 1 && ctx.session.confirmPolicy !== 'never') {
       const judged = await classifyOn(ctx, {
         mode: 'activate',
@@ -96,7 +84,6 @@ export async function click(ctx: ToolContext, args: ClickArgs): Promise<ToolOutc
         );
       }
     }
-    // The confirmation gate runs after actionability; an approval revalidates and re-checks the target.
     const { state, gate } = await gateTarget(
       ctx,
       prepared,
@@ -106,7 +93,6 @@ export async function click(ctx: ToolContext, args: ClickArgs): Promise<ToolOutc
     const { target, actionable } = state;
     try {
       checkCancelled(ctx);
-      // The page may have changed what the target does between the check above and the gate's own classification.
       if ((args.count ?? 1) > 1 && gate.category) {
         throw new LayerError(
           'INVALID_ARGUMENT',
@@ -141,7 +127,6 @@ export async function click(ctx: ToolContext, args: ClickArgs): Promise<ToolOutc
   });
 }
 
-/** The receipt's record of the gate. */
 export function sensitivity(gate: GateResult): Pick<ActionReceipt, 'sensitive' | 'confirmedByUser' | 'allowedBy'> {
   const allowedBy = gate.allowedBy ? { allowedBy: gate.allowedBy } : {};
   return gate.category
@@ -183,7 +168,6 @@ async function scrollState(ctx: ToolContext, target: ResolvedTarget | null): Pro
   return probe.callGlobal<ScrollInfo>(frames[0], 'scrollInfo', null);
 }
 
-/** Polls the offset until it stops changing (smooth scrolling animates), within a budget. */
 async function settleScroll(ctx: ToolContext, target: ResolvedTarget | null, before: ScrollInfo): Promise<ScrollInfo> {
   const start = performance.now();
   let last = before;
@@ -200,7 +184,6 @@ async function settleScroll(ctx: ToolContext, target: ResolvedTarget | null, bef
 
 export async function scroll(ctx: ToolContext, args: ScrollArgs): Promise<ToolOutcome> {
   assertNoModal(ctx);
-  // Scrolling to an element: bring it into view.
   if (args.to && typeof args.to === 'object') {
     return withTarget(ctx, args.to, async target => {
       const { cdp } = await ctx.attach();
@@ -241,8 +224,6 @@ export async function scroll(ctx: ToolContext, args: ScrollArgs): Promise<ToolOu
     if (args.to === 'top') deltaX = 0;
     let outcome = await dispatchWheel(ctx, point, deltaX, deltaY);
     let after = await settleScroll(ctx, container, before);
-    // Chrome limits how far one wheel event travels. "To the top" and "to the bottom" are one action made of up to
-    // five wheel events, sent until the edge is reached; this is the mechanism, not a retry after a failure.
     for (let i = 1; i < 5 && (args.to === 'top' || args.to === 'bottom'); i++) {
       const done = args.to === 'top' ? after.top <= 0 : after.top + after.clientHeight >= after.height - 1;
       if (done) break;

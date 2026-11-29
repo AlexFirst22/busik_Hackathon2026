@@ -1,5 +1,3 @@
-// Scenarios for toggles, controls nested inside the target, and approvals bound to what was judged. Each reproduces
-// a reported case, or one with the same cause, and checks it is closed.
 import type { Result } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -13,7 +11,6 @@ const PAGE = `${FIXTURE_ORIGIN}/d-toggles-and-nested-controls.html`;
 const OTPS = ['482913', '771045'];
 const SLOTS = ['193847', '564738'];
 
-/** Opens the fixture, turns on a page behaviour, then takes the snapshot the scenario acts from. */
 async function openPage(ctx: ScenarioContext, behaviour?: string): Promise<{ tabId: number; snap: Result }> {
   const tabId = await ctx.open(PAGE);
   if (behaviour) await evaluate(tabId, undefined, `window.${behaviour}(); 1`);

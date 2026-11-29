@@ -1,6 +1,3 @@
-// Settings → Providers: the default model with its reasoning effort and context window, then voice input, whose voice
-// model comes from an OpenAI or Gemini provider, then the list of providers with their keys, base URLs and models. Test models calls
-// src/llm from this page; settings are written through chrome.storage, with no worker command.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { listModels, MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '@src/llm';
@@ -46,21 +43,12 @@ export const KINDS: Array<{ kind: ProviderKind; label: string; needsKey: boolean
 const EMPTY_PROVIDERS: ProviderConfig[] = [];
 const EMPTY_KEYS: Record<string, string> = {};
 
-/**
- * Presets: cloud endpoints that speak chat completions, added as OpenAI-compatible providers but listed and named as
- * providers of their own.
- */
 const PRESETS: Array<{ id: string; label: string; baseUrl: string }> = [
   { id: 'xai', label: 'xAI Grok', baseUrl: 'https://api.x.ai/v1' },
   { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1' },
   { id: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.ai/v1' },
 ];
 
-/**
- * The Add a provider list: the vendors' own APIs (OpenAI, Anthropic, Google Gemini, then AWS Bedrock), with the
- * presets among them as providers of their own, then OpenRouter, the local servers and any other OpenAI-compatible
- * endpoint.
- */
 const VENDORS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'bedrock'];
 const CHOICES: Array<{ value: string; label: string }> = [
   ...VENDORS.map(kind => ({ value: kind, label: kindInfo(kind).label })),
@@ -72,7 +60,6 @@ function kindInfo(kind: ProviderKind) {
   return KINDS.find(k => k.kind === kind)!;
 }
 
-/** Whether a provider needs a key: its kind does, or it is a preset, a cloud service that always does. */
 function needsKey(provider: ProviderConfig): boolean {
   return kindInfo(provider.kind).needsKey || PRESETS.some(p => p.baseUrl === provider.baseUrl);
 }
@@ -110,8 +97,6 @@ export function ProvidersSection() {
   const current = settings.defaultModel
     ? `${settings.defaultModel.providerId}\u0000${settings.defaultModel.model}`
     : '';
-  // The effort for new conversations, the one place it is set outside the composer, offered as the picker's row is for
-  // this model: none for a model that does not reason, Low to High for one that cannot stop.
   const effort = current ? effortRow(capabilityOf(providers, settings.defaultModel), settings.reasoning) : null;
 
   return (
@@ -174,12 +159,6 @@ export function ProvidersSection() {
   );
 }
 
-/**
- * The default model's context window: "Auto (N)" with the window it runs at when nothing is set, or the number the user
- * typed, stored on the model's entry so it holds wherever the model runs. Enter or leaving the field stores it; an
- * emptied field returns to Auto; a number out of range is not stored, and the field says so.
- */
-/** A number of tokens with ASCII digits and comma groups, which the field reads back whatever the browser's locale. */
 const tokens = (n: number) => n.toLocaleString('en-US');
 
 function WindowField({ model, providers }: { model: ModelRef; providers: ProviderConfig[] }) {
@@ -187,7 +166,6 @@ function WindowField({ model, providers }: { model: ModelRef; providers: Provide
   const auto = autoWindow(providers, model);
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  // Read from the field itself, so a submit right after typing sees what was typed.
   const save = (text: string) => {
     const value = windowFromText(text);
     if (value === undefined) return setInvalid(true);
@@ -217,7 +195,6 @@ function WindowField({ model, providers }: { model: ModelRef; providers: Provide
             setDraft(e.target.value);
             setInvalid(false);
           }}
-          // Leaving the field stores only an edit.
           onBlur={e => draft !== null && save(e.target.value)}
         />
       </label>
@@ -233,10 +210,6 @@ function WindowField({ model, providers }: { model: ModelRef; providers: Provide
   );
 }
 
-/**
- * "Add a provider": the menu of kinds and presets, then the button, centred under the providers and set apart from
- * the last one by more space.
- */
 function AddProvider({ onAdd }: { onAdd: (choice: string) => void }) {
   const [choice, setChoice] = useState<string>(CHOICES[0].value);
   return (
@@ -253,10 +226,6 @@ function AddProvider({ onAdd }: { onAdd: (choice: string) => void }) {
   );
 }
 
-/**
- * A menu in place of a select, so it can open above its button when there is not room for it below (the browser
- * places a native select's list itself). Built like the composer's mode menu: arrow keys move, Escape closes.
- */
 function ChoiceMenu({
   label,
   choices,
@@ -275,7 +244,6 @@ function ChoiceMenu({
   const menu = useRef<HTMLDivElement>(null);
   const current = choices.find(c => c.value === value) ?? choices[0];
 
-  // Measured before the menu is painted: above when it does not fit below and there is more room above.
   useLayoutEffect(() => {
     if (!open || !button.current || !menu.current) return;
     const box = button.current.getBoundingClientRect();
@@ -355,7 +323,6 @@ function ChoiceMenu({
   );
 }
 
-/** One line of a provider: a muted name at the left, the field or fields at the right. */
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
@@ -365,11 +332,6 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/**
- * One provider in the list: its name and kind, Test models (for all its models) and a bin, then its name, key and
- * address as compact lines, and its models as chips that show a remove icon on hover. Saving a key lists the provider's
- * models, so a key the provider refuses shows at once; Ollama and LM Studio, which take no key, list on List models.
- */
 function ProviderItem({ provider }: { provider: ProviderConfig }) {
   const keys = useStorage(keysStorage, EMPTY_KEYS);
   const info = kindInfo(provider.kind);
@@ -379,7 +341,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
   const [showAll, setShowAll] = useState(false);
   const [listing, setListing] = useState(false);
   const [listError, setListError] = useState<{ message: string; originRefused: boolean } | null>(null);
-  // Counts the lists asked for, so only the latest one's answer is shown.
   const listAsked = useRef(0);
   const [testingModels, setTestingModels] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<Record<string, ConnectionResult>>({});
@@ -388,7 +349,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
   const key = keys[provider.id] ?? '';
   const name = provider.name.trim();
 
-  /** Lists the models with `apiKey`, the key just saved when called on saving it. */
   const fetchModels = async (apiKey = key) => {
     const asked = ++listAsked.current;
     setListError(null);
@@ -415,12 +375,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
     runTests([trimmed], 'add');
   };
 
-  /**
-   * Tests models one at a time: `whole` for Test models; `add` for a model added, a key saved or a base URL
-   * changed, which runs the whole test on a cloud endpoint and reads only the API on a local one. A kind that needs a
-   * key waits for it. A queued test reads the provider and its key when its turn comes, and is skipped if the address
-   * changed since it was queued, so a key never goes to an address it was not tested with.
-   */
   const runTests = (names: string[], mode: 'whole' | 'add') => {
     void providersStorage.get().then(list => {
       const queuedAt = list.find(p => p.id === provider.id)?.baseUrl ?? '';
@@ -459,7 +413,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
     );
   };
 
-  // The base URL as it was when its field was entered, to test again on leaving it changed.
   const urlAtFocus = useRef<string | null>(null);
 
   const keyLabel = needsKey(provider) ? t('models.apiKey') : t('models.apiKeyOptional');
@@ -509,7 +462,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
                 void keysStorage
                   .set(k => ({ ...k, [provider.id]: value }))
                   .then(() => {
-                    // An OpenAI-compatible endpoint lists only once it has an address.
                     if (provider.kind !== 'openai-compatible' || provider.baseUrl) void fetchModels(value);
                     runTests(
                       provider.models.map(m => m.name),
@@ -518,7 +470,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
                   })
               }
               onClear={() => {
-                // A list still running for the old key is dropped, and its refusal goes with it.
                 listAsked.current++;
                 setListing(false);
                 setListError(null);
@@ -597,7 +548,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
               <ListedCount list={listed} showAll={showAll} onShowAll={() => setShowAll(true)} />
             )}
           </div>
-          {/* A name typed or picked is not kept until Add is pressed, which a user may not know. */}
           {newModel.trim() && !provider.models.some(m => m.name === newModel.trim()) ? (
             <p className="text-nb-muted">{t('models.addHint')}</p>
           ) : null}
@@ -627,10 +577,6 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
   );
 }
 
-/**
- * A field whose change is kept as a draft until it is saved with the check (or Enter) or dropped with the cross (or
- * Escape); the two buttons show only while the draft differs from the saved value. Used for the name.
- */
 function DraftField({
   label,
   saveLabel,
@@ -689,12 +635,6 @@ function DraftField({
   );
 }
 
-/**
- * The API key. Before it is saved it is a draft, hidden as it is typed, which the eye shows in plain text so it can be
- * checked; the check (or Enter) saves it and the cross (or Escape) drops it. Once saved it is not shown and cannot be
- * edited, only cleared with the red cross after the field, which shows on hover or keyboard focus, as a model chip's
- * does; a new key is typed in its place.
- */
 function KeyField({
   label,
   saved,
@@ -767,7 +707,6 @@ function KeyField({
   );
 }
 
-/** A key being typed: hidden, with an eye inside the field's right end that shows it in plain text and hides it again. */
 export function KeyInput({
   label,
   className = '',
@@ -807,7 +746,6 @@ export function KeyInput({
   );
 }
 
-/** A model as a chip: a check once it passed the test, "no tool calling" when it failed it, and remove on hover. */
 function ModelChip({
   model,
   result,
@@ -816,7 +754,6 @@ function ModelChip({
 }: {
   model: ModelEntry;
   result?: ConnectionResult;
-  /** A test of this model is running or waiting its turn. */
   testing: boolean;
   onRemove: () => void;
 }) {
@@ -825,8 +762,7 @@ function ModelChip({
     <li
       title={
         passed
-          ? // What the reasoning probe learnt, when it learnt something.
-            `${t('models.testOk', { ms: result.ms })}${result.tested?.reasons !== undefined ? ` · ${t(result.tested.reasons ? 'models.reasons' : 'models.noReasoning')}` : ''}`
+          ? `${t('models.testOk', { ms: result.ms })}${result.tested?.reasons !== undefined ? ` · ${t(result.tested.reasons ? 'models.reasons' : 'models.noReasoning')}` : ''}`
           : undefined
       }
       className={`group flex items-center gap-1.5 rounded-lg border py-1 pl-2.5 pr-1 ${model.noToolCalling ? 'border-nb-danger-soft ' : 'border-nb-border'} bg-nb-surface`}>
@@ -855,8 +791,6 @@ function platform(): 'mac' | 'windows' | 'linux' {
   return 'linux';
 }
 
-/** The fix for a local server that refuses the extension's origin. */
-/** "43 of 137 models listed" with Show all at its right, or "137 models listed". */
 export function ListedCount({
   list,
   showAll,

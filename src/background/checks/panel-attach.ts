@@ -1,7 +1,3 @@
-// Attachments in the panel: files dropped on the composer are written to the blob store, shown as chips, checked again
-// and moved to the conversation on send. A text file reaches the model inside the boundary with its label; a PDF is
-// refused; an image is not sent to a model without vision. The canary, in the file's name and text, never stands
-// outside a boundary or a quote. A message takes at most 16 files and screenshots: the 17th dropped is refused with a notice.
 import { getBlob, listBlobs } from '@src/store/conversations';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -54,7 +50,6 @@ defineCheck({
       const scope = (await chrome.storage.session.get('nb.scope'))['nb.scope'] as
         { tabs: Record<string, { conversationId: string }> } | undefined;
       const conversationBlobs = await listBlobs(scope?.tabs[id]?.conversationId ?? '');
-      // Seventeen files at once: sixteen become chips, the last is refused.
       await panel(id, 'drop-files', {
         files: Array.from({ length: 17 }, (_, i) => ({
           name: `many-${String(i + 1).padStart(2, '0')}.txt`,

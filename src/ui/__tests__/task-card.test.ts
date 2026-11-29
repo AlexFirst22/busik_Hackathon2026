@@ -1,5 +1,3 @@
-// A finished task in brief, for Recent tasks; and what the Summary card shows besides the answer: the pages it worked
-// on (official ones first), the proof, the dates it added.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';

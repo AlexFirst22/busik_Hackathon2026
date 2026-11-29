@@ -1,11 +1,8 @@
-// A value in chrome.storage with a cache and listeners, kept live across the extension's pages. Ported from the
-// current Migra Perun's `createStorage` (src/storage/lib/base/base.ts), reduced to what this extension uses.
 export type StorageArea = 'local' | 'session';
 
 export interface Storage<D> {
   get(): Promise<D>;
   set(value: D | ((previous: D) => D | Promise<D>)): Promise<void>;
-  /** The last value read or written; null before the first read. */
   getSnapshot(): D | null;
   subscribe(listener: () => void): () => void;
 }

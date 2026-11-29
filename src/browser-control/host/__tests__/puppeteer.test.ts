@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Puppeteer's browser build is replaced: the test controls what connect and pages do, and sees the transport closed.
 const transport = { close: vi.fn() };
 const browser = { pages: vi.fn(), disconnect: vi.fn() };
 const connect = vi.fn();

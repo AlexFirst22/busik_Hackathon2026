@@ -1,5 +1,3 @@
-// Line icons for the panel and the settings page: 24-unit strokes in the text colour, hidden from assistive
-// technology (the button around each one carries the label). Drawn for this project.
 import type { ReactNode, SVGProps } from 'react';
 
 type IconProps = { size?: number; className?: string };
@@ -22,7 +20,6 @@ function Svg({ size = 16, className = '', children }: IconProps & { children: Re
   );
 }
 
-/** Documents: a wallet with a card in it. */
 export const WalletIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 7a2 2 0 0 1 2-2h11a1 1 0 0 1 1 1v2" />
@@ -32,7 +29,6 @@ export const WalletIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Deadlines: a calendar page. */
 export const CalendarIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="4" y="5" width="16" height="15" rx="2" />
@@ -40,7 +36,6 @@ export const CalendarIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** A photo or scan: a frame with a mountain. */
 export const ImageIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="4" y="4" width="16" height="16" rx="2" />
@@ -49,7 +44,6 @@ export const ImageIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** New chat: a pen over an open square. */
 export const NewChatIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
@@ -57,7 +51,6 @@ export const NewChatIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** History: a clock with an arrow turning back. */
 export const HistoryIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5" />
@@ -109,7 +102,6 @@ export const PencilIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Copy: two overlapping sheets. */
 export const CopyIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="9" y="9" width="11" height="11" rx="2" />
@@ -117,7 +109,6 @@ export const CopyIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Restart from a message: an arrow turning back on itself. */
 export const RestartIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5" />
@@ -125,7 +116,6 @@ export const RestartIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Jump to the latest message. */
 export const ArrowDownIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 5v14M6 13l6 6 6-6" />
@@ -144,7 +134,6 @@ export const ListIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Show a hidden value: an open eye. */
 export const EyeIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
@@ -152,7 +141,6 @@ export const EyeIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Hide it again: the eye struck through. */
 export const EyeOffIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
@@ -167,8 +155,6 @@ export const TrashIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Work in progress: three quarters of a ring, spun by the caller. */
-/** A pinned shortcut: a five-pointed star, filled when pinned. */
 export const StarIcon = ({ filled = false, ...p }: IconProps & { filled?: boolean }) => (
   <Svg {...p}>
     <path
@@ -203,7 +189,6 @@ export const FileIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** A keyboard: Settings → General → Keyboard shortcut. */
 export const KeyboardIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -211,29 +196,24 @@ export const KeyboardIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** The brand's mark (icon-128.png, the toolbar icon). */
-/** The browser's Extensions button, as Chrome draws it: a rounded square with bumps on the top and right, a notch on the left. */
 export const ExtensionsIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5.5 7h3.7a1.8 1.8 0 0 1 3.6 0h3.7a1.5 1.5 0 0 1 1.5 1.5v3.3a1.8 1.8 0 0 1 0 3.6V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19v-2.8a2.4 2.4 0 0 0 0-4.8V8.5A1.5 1.5 0 0 1 5.5 7z" />
   </Svg>
 );
 
-/** The Extensions button as Edge draws it: a rounded square with bumps on the top, left and bottom, a notch on the right. */
 export const EdgeExtensionsIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8.5 6H11A2 2 0 0 1 15 6h2.5A1.5 1.5 0 0 1 19 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5H15a2 2 0 0 1-4 0H8.5A1.5 1.5 0 0 1 7 16.5V14a2 2 0 0 1 0-4V7.5A1.5 1.5 0 0 1 8.5 6z" />
   </Svg>
 );
 
-/** Chrome's pin in the Extensions menu: a pushpin. */
 export const PinIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8 3h8M9 3v6l-3 4h12l-3-4V3M12 13v8" />
   </Svg>
 );
 
-/** Edge's pin in the Extensions menu: the same pushpin, slanted with its head to the top right. */
 export const SlantedPinIcon = (p: IconProps) => (
   <Svg {...p}>
     <path transform="rotate(45 12 12)" d="M8 3h8M9 3v6l-3 4h12l-3-4V3M12 13v8" />
@@ -244,7 +224,6 @@ export function LogoMark({ size = 20, className = '' }: { size?: number; classNa
   return <img src="/icon-128.png" alt="" width={size} height={size} className={`shrink-0 ${className}`} />;
 }
 
-/** The horizontal logo: the mark and the name. */
 export function Logo({ height = 28, className = '' }: { height?: number; className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 font-semibold text-nb-fg ${className}`} style={{ height }}>

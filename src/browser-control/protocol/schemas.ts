@@ -1,5 +1,3 @@
-// Request schemas of the protocol. Every request is plain JSON, so a later MCP bridge can forward calls unchanged and
-// generate its tool definitions from these schemas.
 import { z } from 'zod';
 
 const ref = z.string().min(1).max(64).describe('A ref from the latest observation, such as "e12"');
@@ -42,7 +40,6 @@ const readCommon = {
     .max(500)
     .optional()
     .describe('Human-readable purpose, shown to the user and kept in the audit log'),
-  // Positive: Puppeteer reads a navigation timeout of 0 as no deadline at all.
   timeoutMs: z.number().int().min(1).max(120_000).optional(),
 };
 const actionCommon = {
@@ -160,11 +157,6 @@ export const HandleDialogArgsSchema = z.strictObject({
   promptText: z.string().optional(),
 });
 
-/**
- * `upload` (files capability): files into a file input, from local paths (`DOM.setFileInputFiles`) or as bytes
- * (base64), which the probe turns into `File` objects. Exactly one source. Without a target, the input of the pending
- * file chooser.
- */
 export const UploadArgsSchema = z.strictObject({
   ...actionCommon,
   target: TargetSchema.optional().describe('The file input; leave out to fill the pending file chooser'),

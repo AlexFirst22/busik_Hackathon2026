@@ -1,6 +1,3 @@
-// Selection and export. The context menu's click is what headless Chrome cannot do, so the check calls the worker as
-// the menu does: the quote chip appears, the request holds the selection inside the boundary and the canary only there
-// or quoted; the export holds the message and the quote.
 import { runManager } from '@src/extension/index';
 import { conversationMarkdown, exportName } from '@src/agent/export';
 import { activeBranch, getConversation } from '@src/store/conversations';
@@ -38,7 +35,6 @@ defineCheck({
       }
       const chip = read.body.includes('Kq7Canary passage') && read.body.includes('Kq7Canary page title');
       await scriptReplies([{ text: 'It says the kettle costs 49.90.' }]);
-      // The quote alone, with nothing typed, in a new conversation (the by-hand check found this failing).
       await panel(id, 'type-send', { text: '' });
       const after = await waitForText(id, 'It says the kettle costs 49.90.');
       const requests = (await (await fetch('http://localhost:8787/__llm/requests')).json()) as Array<{
@@ -54,7 +50,6 @@ defineCheck({
       const scope = (await chrome.storage.session.get('nb.scope'))['nb.scope'] as
         { tabs: Record<string, { conversationId: string }> } | undefined;
       const conversationId = scope?.tabs[id]?.conversationId ?? '';
-      // A worker's own messages do not reach its listeners, so the export is built here as the worker builds it.
       const conversation = await getConversation(conversationId);
       const exported = conversation
         ? {

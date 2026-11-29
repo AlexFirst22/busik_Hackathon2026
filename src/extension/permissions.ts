@@ -1,6 +1,3 @@
-// Permissions in the extension: the mode belongs to the conversation, the site rules are one map in chrome.storage, and
-// the layer asks `decideWrite` for each classified write.
-// Blocked sites go into every agent session's navigation policy.
 import type { WriteDecision, WriteQuestion } from '@src/browser-control';
 import { decideWrite, siteRulesStorage } from '@src/store/settings';
 import type { SiteRuleEntry } from '@src/store/settings';
@@ -21,7 +18,6 @@ export class Permissions {
     if (this.blockedSites().join('\n') !== blockedBefore) this.#listeners.forEach(l => l());
   }
 
-  /** Called when the blocked list changes, so open sessions get the new policy. */
   onBlockedChange(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -37,9 +33,7 @@ export class Permissions {
       .map(([site]) => site);
   }
 
-  /** The answer to the layer for a classified write. */
   decide(mode: PermissionMode, question: WriteQuestion): WriteDecision {
-    // A page with no host cannot hold a rule: a write there asks every time, in both modes.
     if (!question.site) return { decision: 'ask', canRemember: false };
     const entry = this.#rules[question.site];
     const rule = entry?.rule === 'allow' || entry?.rule === 'ask' ? entry.rule : undefined;
@@ -47,7 +41,6 @@ export class Permissions {
     return { decision, by: rule ? 'site-rule' : 'auto', canRemember: rule !== 'ask' };
   }
 
-  /** "Allow on this site". */
   async allow(site: string): Promise<void> {
     const now = new Date().toISOString();
     await siteRulesStorage.set(rules => ({ ...rules, [site]: { rule: 'allow', setAt: now } }));

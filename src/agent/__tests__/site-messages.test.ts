@@ -1,6 +1,3 @@
-// What a site answered: a refusal (rules broken, blocked, too many attempts) ends the page work and goes to the user;
-// an error keeps the agent on the site until the user knows. The case behind it: the Slovak foreign police's booking
-// said the rules were broken, and the agent went looking for other ways to book.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -22,7 +19,6 @@ afterEach(() => {
 const RULES = 'Porušili ste pravidlá rezervačného systému. Rezervácia nebola vytvorená.';
 const URL = 'https://portal.minv.sk/rezervacia';
 
-/** A click's result as the layer prints it, with the effect's signals. */
 const clicked = (...signals: string[]): Result =>
   ok(`click button «Rezervovať» · pointer · dispatched\neffect: changed · ${signals.join(' · ')}`, {
     receipt: receipt({ effect: { verdict: 'changed', signals } }),
@@ -79,7 +75,6 @@ describe('what the site said', () => {
       error: true,
       refusal: true,
     });
-    // Plain text with refusing words is not marked by the page: not a refusal, but the agent hears of it.
     const plain = siteMessages('+ text "Váš prístup bol zablokovaný." [a40]\n+ text "Pondelok" [a41]');
     expect(plain).toEqual([{ text: 'Váš prístup bol zablokovaný.', error: false, refusal: false }]);
   });
@@ -115,7 +110,6 @@ describe('a site that refuses', () => {
     const end = await loop.run();
     expect(end).toMatchObject({ status: 'failed', outcome: 'failed', cause: 'guard_site_refused' });
     expect(end.reason).toContain(RULES);
-    // The page saw one click; the other site and the second click never went out.
     expect(layer.calls.map(c => c.tool).filter(t => t !== 'snapshot')).toEqual(['click']);
   });
 
@@ -168,7 +162,6 @@ describe('a page that shows an error', () => {
     );
     await loop.run();
     const tools = layer.calls.map(c => c.tool).filter(t => t !== 'snapshot');
-    // The first try to leave was held; after a clean action on the site, leaving is the agent's choice again.
     expect(tools).toEqual(['click', 'set', 'click', 'navigate']);
   });
 });

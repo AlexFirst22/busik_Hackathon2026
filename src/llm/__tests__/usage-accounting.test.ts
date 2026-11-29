@@ -19,7 +19,6 @@ describe('OpenRouter usage accounting', () => {
       body: JSON.stringify({ model: 'x' }),
     });
     expect(sent).toMatchObject({ model: 'x', usage: { include: true } });
-    // The SDK still reads the whole stream.
     expect(await response.text()).toContain('"content":"hi"');
     expect(await takeCost()).toBe(0.0000196);
     expect(await takeCost()).toBeUndefined();

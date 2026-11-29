@@ -1,6 +1,3 @@
-// What is sent about reasoning, as the SDK serialises it with a mocked fetch: the effort as the one option, Anthropic's
-// cache switch, no forceReasoning, the fallback for a refused field, reasoning parts left out and reasoning tokens in
-// the usage.
 import { describe, expect, it, vi } from 'vitest';
 import type { LanguageModel } from 'ai';
 import { createModel } from '../providers';
@@ -23,7 +20,6 @@ const chunk = (delta: unknown, finish: string | null = null, usage?: unknown) =>
   ...(usage ? { usage } : {}),
 });
 
-/** Records each request body and answers with `answer`, a 400 that names nothing by default. */
 function recorder(answer: (body: Record<string, unknown>) => Response = () => error400('captured')) {
   const bodies: Array<Record<string, unknown>> = [];
   const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -146,7 +142,6 @@ describe('a refused field', () => {
     expect(plain.bodies).toHaveLength(1);
     const anthropic = recorder(() => error400('thinking is not supported'));
     const result = await send({ kind: 'anthropic', modelName: 'claude-x', apiKey: 'k' }, 'low', anthropic.fetch);
-    // Refused with the option, then refused again without it: the fallback ran once, and the turn ends in the error.
     expect(anthropic.bodies).toHaveLength(2);
     expect(anthropic.bodies[1]).not.toHaveProperty('thinking');
     expect(result).toMatchObject({ finish: 'error', reasoningDropped: true });

@@ -1,5 +1,3 @@
-// What the user already gave comes back in the agent's forms: saved answers under another key or split from a full
-// name, and values the agent knows from About me, offered for the user to check. Passwords never come from either.
 import { describe, expect, it } from 'vitest';
 import { profileValue } from '../profile';
 import type { Profile } from '../profile';

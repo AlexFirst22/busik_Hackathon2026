@@ -1,5 +1,3 @@
-// Custom instructions. Typed in Settings → Memory, saved, and sent in the marked section of the system prompt of the
-// next request.
 import type { DEFAULT_SETTINGS } from '@src/store/settings';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';

@@ -1,6 +1,3 @@
-// The deadline radar over the whole panel: every date the user should not miss, nearest first, in three groups
-// (overdue, the next 30 days, later). Each item can start its task ("Do it now"), go to any calendar app as an .ics
-// file, or be removed. Titles, places and tasks are text nodes only.
 import * as Dialog from '@radix-ui/react-dialog';
 import { useState } from 'react';
 import { addEvent, eventsStorage, radarItems, removeEvent, toIcs } from '@src/store/radar';
@@ -18,7 +15,6 @@ import { inputCls, primaryBtn, secondaryBtn } from './Wallet';
 const NO_DOCS: WalletDoc[] = [];
 const NO_EVENTS: RadarEvent[] = [];
 
-/** A document's expiry as a radar item: its title and the task that renews it, in the user's country. */
 export function expiryTask(doc: WalletDoc, country?: string): { title: string; prompt: string } {
   return {
     title: t('radar.expires', { title: doc.title }),
@@ -26,10 +22,6 @@ export function expiryTask(doc: WalletDoc, country?: string): { title: string; p
   };
 }
 
-/**
- * The task of a date that came without one (the agent's add_event, a date the user added): get ready for it on the
- * official sites, in the user's country. Every item on the radar can so be started with Do it now.
- */
 export function eventTask(event: Pick<RadarEvent, 'title' | 'date' | 'time' | 'place'>, country?: string): string {
   const when = event.time ? `${event.date} ${event.time}` : event.date;
   return t('radar.eventPrompt', {
@@ -40,7 +32,6 @@ export function eventTask(event: Pick<RadarEvent, 'title' | 'date' | 'time' | 'p
   });
 }
 
-/** The radar's items, live from the wallet and the stored events. */
 export function useRadar(today = new Date()): RadarItem[] {
   const docs = useStorage(walletStorage, NO_DOCS);
   const events = useStorage(eventsStorage, NO_EVENTS);
@@ -52,7 +43,6 @@ export function useRadar(today = new Date()): RadarItem[] {
   );
 }
 
-/** Overdue and within 30 days: the number on the header's calendar button. */
 export function urgentCount(items: RadarItem[]): number {
   return items.filter(i => i.urgency !== 'later').length;
 }
@@ -69,7 +59,6 @@ function when(days: number): string {
   return days > 0 ? t('radar.inDays', { count: days }) : t('radar.ago', { count: -days });
 }
 
-/** Saves the event as an .ics file through a link: no permission is needed for that. */
 function downloadIcs(item: RadarItem) {
   const url = URL.createObjectURL(new Blob([toIcs(item)], { type: 'text/calendar' }));
   const a = document.createElement('a');
@@ -89,9 +78,7 @@ export function RadarDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   items: RadarItem[];
-  /** Starts the agent with the item's task, in a new conversation. */
   onRun: (prompt: string) => void;
-  /** The agent is working: "Do it now" waits. */
   busy: boolean;
 }) {
   const [adding, setAdding] = useState(false);

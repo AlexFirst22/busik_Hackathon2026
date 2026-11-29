@@ -1,7 +1,3 @@
-// Joins tier 2 into one frame's outline: nodes found only by layout signals are spliced in under their nearest
-// accessibility ancestor, with a role from the tag and a name from their text; a pointer-styled child inside an
-// actionable ancestor is dropped unless it is a form control; a native checkbox or radio that is not rendered is
-// promoted onto its visible label.
 import type { LayoutDocument, LayoutNode } from './layout';
 import { isNativeControl, isRendered, labelsOf, layoutHint, layoutRole, layoutSignal, nameSources } from './layout';
 import type { ONode } from './outline';
@@ -24,7 +20,6 @@ function index(
   }
 }
 
-/** Whether the layout node `inner` is `outer` or inside it, in the light DOM of one document. */
 function within(doc: LayoutDocument, inner: number, outer: number): boolean {
   for (let i = inner; i >= 0; i = doc.byIndex[i]?.parent ?? -1) if (i === outer) return true;
   return false;
@@ -32,7 +27,6 @@ function within(doc: LayoutDocument, inner: number, outer: number): boolean {
 
 const NO_VALUE_TYPES = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'image']);
 
-/** A form control whose value the page shows: a text-like input, a textarea or a select. */
 function holdsValue(node: LayoutNode): boolean {
   if (node.tag === 'textarea' || node.tag === 'select') return true;
   return node.tag === 'input' && !NO_VALUE_TYPES.has((node.attrs.type ?? '').toLowerCase());
@@ -59,11 +53,9 @@ export function enrichFrame(
   };
   for (const r of roots) parentOf.set(r, top);
 
-  // Document order of outline nodes, for placing new nodes among their siblings.
   const orderOf = (n: ONode): number =>
     n.backendNodeId !== undefined ? (doc.byBackendId.get(n.backendNodeId)?.index ?? -1) : -1;
 
-  // Whether an element (or an ancestor) is already actionable: AX refs first, then layout refs as they are added.
   const actionable = new Set<number>();
   for (const [backendId, n] of byBackend)
     if (n.actionable) {
@@ -84,16 +76,13 @@ export function enrichFrame(
 
   const splice = (node: LayoutNode, created: ONode) => {
     const parent = nearestOutlineAncestor(node);
-    // Outline nodes that are inside the new element in the DOM move under it.
     const moved: ONode[] = [];
     const kept: ONode[] = [];
     for (const child of parent.children) {
       const childNode = child.backendNodeId !== undefined ? doc.byBackendId.get(child.backendNodeId) : undefined;
       (childNode && within(doc, childNode.index, node.index) ? moved : kept).push(child);
     }
-    // Text that only repeats the new node's name is dropped, as for nodes from the accessibility tree.
     const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
-    // A paragraph printed as one text line that contains the new node: drop it when it only repeats the name.
     for (let i = kept.length - 1; i >= 0; i--) {
       const c = kept[i];
       const cNode =
@@ -121,7 +110,6 @@ export function enrichFrame(
 
   for (const node of doc.byIndex) {
     if (!node || node.tag === '#text') continue;
-    // A native checkbox or radio that is not rendered (display: none): promoted onto its visible label.
     if (
       node.tag === 'input' &&
       (node.attrs.type === 'checkbox' || node.attrs.type === 'radio') &&
@@ -145,7 +133,6 @@ export function enrichFrame(
         ...base,
       };
       splice(label, created);
-      // The label's own outline lines are now this node's name.
       created.children = [];
       actionable.add(node.index);
       actionable.add(label.index);
@@ -160,8 +147,6 @@ export function enrichFrame(
     if (!signal) continue;
     if (insideActionable(node) && !isNativeControl(node) && !existing?.name) continue;
     const digest = doc.digest(node.index);
-    // A field is named by its aria-label, labels or title (the sources revalidation checks), never by what it holds:
-    // a textarea's text or a select's options can be secrets.
     const name = holdsValue(node)
       ? node.attrs['aria-label'] ||
         labelsOf(doc, node)
@@ -172,7 +157,6 @@ export function enrichFrame(
         ''
       : doc.text(node.index) || node.attrs['aria-label'] || node.attrs.title || '';
     if (existing && existing.kind === 'element') {
-      // An outline node without a ref (for example a named group) becomes actionable in place.
       existing.actionable = true;
       existing.layout = { tag: node.tag, digest, names: nameSources(doc, node) };
       if (!existing.name) existing.name = name;
@@ -187,7 +171,6 @@ export function enrichFrame(
         backendNodeId: node.backendNodeId,
         layout: { tag: node.tag, digest, names: nameSources(doc, node) },
         note: name ? undefined : layoutHint(node),
-        // Its value is not read (the accessibility tree has no node for it): a screenshot blanks it.
         masked: holdsValue(node) || undefined,
         children: [],
         ...base,

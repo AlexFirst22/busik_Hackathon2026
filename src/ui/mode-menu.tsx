@@ -1,4 +1,3 @@
-// The Ask/Auto mode menu, shared by the composer and Settings → General.
 import { useEffect, useRef, useState } from 'react';
 import type { PermissionMode } from '@src/store/types';
 import { t } from './i18n';
@@ -13,11 +12,6 @@ const MODES: Array<{
   { mode: 'auto', name: 'composer.modeAutoShort', description: 'composer.modeAuto' },
 ];
 
-/**
- * The mode selector: the button shows the mode's short name, never cut (the model picker shrinks instead), and its menu
- * describes each mode. Auto is in the auto colour. The composer opens the menu upwards; Settings → General uses it for
- * the default mode, larger and opening downwards.
- */
 export function ModeMenu({
   mode,
   onMode,
@@ -28,10 +22,8 @@ export function ModeMenu({
 }: {
   mode: PermissionMode;
   onMode: (mode: PermissionMode) => void;
-  /** The control's name, also its `data-label` for the checks. */
   label?: string;
   title?: string;
-  /** 'small' in the composer, opening upwards; 'large' on the settings page, opening downwards. */
   size?: 'small' | 'large';
   'aria-describedby'?: string;
 }) {
@@ -62,10 +54,7 @@ export function ModeMenu({
       <button
         ref={button}
         type="button"
-        aria-label={
-          // The visible name first, so a user who says "Auto" finds the button (WCAG 2.5.3), then what it means.
-          large ? `${label}: ${shown}` : t('composer.modeCurrent', { mode: shown })
-        }
+        aria-label={large ? `${label}: ${shown}` : t('composer.modeCurrent', { mode: shown })}
         aria-describedby={describedBy}
         aria-haspopup="menu"
         aria-expanded={open}

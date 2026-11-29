@@ -1,7 +1,3 @@
-// Conversation and run records. Every write of a run goes through here, in this order: the assistant message at the end
-// of its stream, an intent record before each tool runs (awaited until its transaction completes, so a mutation is
-// never dispatched before its intent is on disk), the tool result when it returns, with the layer's structured result
-// beside the text the model saw.
 import type { Result } from '@src/browser-control';
 import { appendEntry, getRun, putRun } from '@src/store/conversations';
 import type {
@@ -14,18 +10,12 @@ import type {
   StoredMessage,
 } from '@src/store/types';
 
-/** The fixed label of a note from the extension. */
 export const NOTE_LABEL = '[Byrokrat note:';
 
-/** A note: the extension's own words, in its own part, opened by the label and closed by its bracket. */
 export function note(text: string): string {
   return `${NOTE_LABEL} ${text}]`;
 }
 
-/**
- * The structured result kept with a tool result: everything the loop's code reads (verification debt, the activity
- * block, the ledger), without the bulk the model already has as text (outlines, screenshots).
- */
 export function storedResult(result: Result): unknown {
   const data = result.data as Record<string, unknown> | undefined;
   const lean =
@@ -76,7 +66,6 @@ export class RunWriter {
     return this.message({ role: 'user', parts: [{ type: 'text', text }, ...attached] });
   }
 
-  /** A note with no tool result to carry it: an app-owned user message, flagged so it is never the user's. */
   appNote(text: string) {
     return appendEntry(this.conversationId, {
       type: 'message',
@@ -85,10 +74,6 @@ export class RunWriter {
     });
   }
 
-  /**
-   * The step's `<browser-state>` header: stored once, before the request is built, and never changed, so each request
-   * of a run begins with the one before it.
-   */
   appHeader(text: string) {
     return appendEntry(this.conversationId, {
       type: 'message',
@@ -97,7 +82,6 @@ export class RunWriter {
     });
   }
 
-  /** Written, and awaited, before the call runs. */
   intent(toolCallId: string, tool: string, args: unknown): Promise<EntryOf<'intent'>> {
     return appendEntry(this.conversationId, { type: 'intent', toolCallId, tool, args });
   }
@@ -123,7 +107,6 @@ export class RunWriter {
     return appendEntry(this.conversationId, { type: 'mode_change', mode });
   }
 
-  /** Updates the run record with a patch, keeping what is not in it. */
   async run(patch: Partial<RunRecord>): Promise<RunRecord | undefined> {
     const current = await getRun(this.conversationId);
     if (!current || current.runId !== this.runId) return current;
@@ -133,7 +116,6 @@ export class RunWriter {
   }
 }
 
-/** The calls of a reply with no result yet (for restore), in their order. */
 export function openCalls(branch: Entry[]): Array<{ toolCallId: string; toolName: string; hasIntent: boolean }> {
   const answered = new Set<string>();
   const intents = new Set<string>();

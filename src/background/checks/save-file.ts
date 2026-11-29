@@ -1,9 +1,3 @@
-// Saving files. Two checks:
-// - `downloads-measure`: whether chrome.downloads takes the offscreen document's blob: URLs from the worker, against
-//   data: URLs, with files of 1 KB, 5 MB and 50 MB;
-// - `panel-save`: the agent's save_file in Ask mode (the Save card, then Save) and in Auto mode (no card, a second
-//   file of the same name gets a number rather than overwrite).
-// Every file a check saves is removed from disk afterwards.
 import { blobUrl } from '@src/extension/downloads';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -92,7 +86,6 @@ defineCheck({
       ],
     });
     try {
-      // Ask mode: the card shows the file, and Save saves it.
       await scriptReplies([save('nb-check-prices.csv'), { text: 'Saved the prices.' }]);
       await panel(id, 'type-send', { text: 'Save the prices as CSV' });
       let card = '';
@@ -103,7 +96,6 @@ defineCheck({
       const image = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
       await panel(id, 'click', { label: 'Save' });
       const ask = await waitForText(id, 'Saved the prices.');
-      // Auto mode: no card; the same name again gets a number.
       await panel(id, 'select', { label: 'Mode', value: 'auto' }).catch(() => undefined);
       await scriptReplies([save('nb-check-prices.csv'), { text: 'Saved again.' }]);
       await panel(id, 'type-send', { text: 'Save them again' });

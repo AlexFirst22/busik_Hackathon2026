@@ -1,6 +1,3 @@
-// Diagnostic for background mode: what happens when a page in a background tab opens a tab (window.open,
-// target=_blank) after a click the layer dispatched. Records every tab Chrome creates, with its opener and whether it
-// came to the front.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { layer } from '../layer';
 import { openTab, setBackgroundMode } from '../tabs';

@@ -1,7 +1,3 @@
-// Pointer dispatch: trusted mouse input on the tab's root session at top-level coordinates, with the dispatch-time
-// guard armed in the target's frame and its ancestors, and each command raced against a JavaScript dialog. The page's
-// handlers run on the layer's own input, so the target is checked again before each press and each release. Input is
-// sent at most once; nothing here retries.
 import { LayerError } from '../../protocol/errors';
 import type { GuardReport } from '../../probe';
 import type { ToolContext } from '../controller';
@@ -24,7 +20,6 @@ export interface DialogInfo {
 
 export interface PointerOutcome {
   dispatched: boolean | 'unknown';
-  /** False when the guard saw no event in the target's frame; undefined when it could not be read. */
   reachedTarget?: boolean;
   dialog?: DialogInfo;
   guard?: GuardReport;
@@ -36,7 +31,6 @@ export function modifierMask(modifiers: string[] | undefined): number {
   return (modifiers ?? []).reduce((mask, m) => mask | (MODIFIER_BITS[m] ?? 0), 0);
 }
 
-/** Resolves with the next JavaScript dialog on any session of the tab, until disposed. */
 export function watchDialog(cdp: CdpPort) {
   let resolveDialog!: (d: DialogInfo) => void;
   const opened = new Promise<DialogInfo>(resolve => (resolveDialog = resolve));
@@ -44,7 +38,6 @@ export function watchDialog(cdp: CdpPort) {
   return { opened, dispose: off };
 }
 
-/** Sends one input command, raced against a dialog. A dialog that opens first wins; the command stays outstanding. */
 async function sendRaced(
   cdp: CdpPort,
   params: object,
@@ -66,10 +59,6 @@ function ancestorFrames(target: ResolvedTarget): FrameRecord[] {
   return out;
 }
 
-/**
- * Arms the pointer guard in the target's frame and the ancestor guard in every ancestor frame. Keys have their own
- * guard (key-guard.ts).
- */
 async function armGuards(ctx: ToolContext, target: ResolvedTarget): Promise<FrameRecord[]> {
   const probe = ctx.tab().probe!;
   await probe.call(target.frame, target.objectId, 'armGuard', 'pointer');
@@ -99,22 +88,10 @@ export interface ClickOptions {
   button?: 'left' | 'right' | 'middle';
   count?: number;
   modifiers?: string[];
-  /**
-   * The gate's result, for a click the gate judged: the click is then classified again before every press and release.
-   * Without it only the target's identity is checked (a click that focuses a field or toggles a control).
-   */
   gate?: GateResult;
 }
 
-/**
- * Before a press and before its release, once the page's handlers have run on the layer's own input (the pointer
- * moving over the target, the press): the target must still be what the session was shown, and, for a click the gate
- * judged, still do what the gate judged and go where policy layer 2 allows. A release is what activates, so what a
- * click does is decided when the release arrives, not when the target was resolved.
- */
 async function stillJudged(ctx: ToolContext, target: ResolvedTarget, gate: GateResult | undefined): Promise<void> {
-  // The record context too: a hover handler that makes the row show another record must not get the click that was
-  // approved for the first one.
   await assertAsShown(ctx, target, { context: true });
   if (!gate) return;
   await assertJudged(
@@ -135,16 +112,11 @@ async function stillJudged(ctx: ToolContext, target: ResolvedTarget, gate: GateR
   await preflightNavigation(ctx, target.frame, target.objectId, 'activate', target.description);
 }
 
-/** A check that reads the page, unless a dialog opens first: the page is then blocked and cannot answer. */
 async function unlessDialog(check: Promise<void>, dialog: Promise<DialogInfo>): Promise<DialogInfo | undefined> {
   check.catch(() => undefined);
   return Promise.race([check.then(() => undefined), dialog]);
 }
 
-/**
- * The guard cancelled a press: `INTERCEPTED`. The guard checks every press event of a sequence, so a later one can
- * be cancelled after earlier ones it accepted were delivered.
- */
 function intercepted(
   target: ResolvedTarget,
   guards: Awaited<ReturnType<typeof readGuards>>,
@@ -155,8 +127,6 @@ function intercepted(
     guards.own.verdict === 'cancelled'
       ? quote(guards.own.hit, 80)
       : `${quote(guards.ancestor!.report.hit, 80)} in ${quote(guards.ancestor!.frame.url)}`;
-  // Press events the guard let through before it cancelled one (an earlier click of a double click, or the
-  // pointerdown of the same press) reached the page's handlers.
   if ((guards.own.accepted ?? 0) > 0) {
     return new LayerError(
       'INTERCEPTED',
@@ -171,11 +141,6 @@ function intercepted(
   );
 }
 
-/**
- * The release of a press that opened a dialog, sent once the dialog closes. The page ran in between, so the release
- * completes the click only if the target is still what was shown and judged; otherwise it is withheld from the page,
- * and the note returned says why (`handle_dialog` reports it).
- */
 async function releaseHeld(
   ctx: ToolContext,
   target: ResolvedTarget,
@@ -188,7 +153,6 @@ async function releaseHeld(
   let changed: string | undefined;
   let objectId: string | undefined;
   try {
-    // The handle of the call that pressed was released when that call returned.
     objectId = await probe.resolve(target.frame, target.record.backendNodeId);
     await stillJudged(ctx, { ...target, objectId }, gate);
   } catch (error) {
@@ -204,10 +168,6 @@ async function releaseHeld(
   return `The click on ${target.description} that opened the dialog was not completed: ${changed} Its release was withheld from the page.`;
 }
 
-/**
- * Moves to the point and presses: the press and release of each click are raced against a dialog, and the target is
- * checked again before each of them (stillJudged).
- */
 export async function dispatchClick(
   ctx: ToolContext,
   target: ResolvedTarget,
@@ -231,7 +191,6 @@ export async function dispatchClick(
       modifiers: base.modifiers,
     });
     for (let clickCount = 1; clickCount <= count; clickCount++) {
-      // The move ran the page's hover handlers, and an earlier click of the sequence ran its click handlers.
       const sent =
         clickCount === 1
           ? 'The pointer was moved over it; no press was sent.'
@@ -248,22 +207,18 @@ export async function dispatchClick(
       dispatched = true;
       const release = () =>
         cdp.send(undefined, 'Input.dispatchMouseEvent', { ...base, type: 'mouseReleased', clickCount });
-      // The release goes out after the dialog closes (handle_dialog), so the sequence is not left half done.
       const hold = (opened: DialogInfo): PointerOutcome => {
         tab.pendingRelease = () => releaseHeld(ctx, target, options.gate, release);
         return { dispatched, dialog: opened };
       };
       if ('dialog' in press) return hold(press.dialog);
-      // The press ran the page's mousedown handlers, and the release is what clicks.
       let during: DialogInfo | undefined;
       try {
         during = await unlessDialog(stillJudged(ctx, target, options.gate), dialog.opened);
       } catch (error) {
-        // The button is down: it is released, with the release withheld from the page, so nothing is clicked.
         const guards = await readGuards(ctx, target, ancestors).catch(() => null);
         guardsRead = true;
         await sendWithheld(tab, 'pointer', release).catch(() => false);
-        // A press the guard cancelled reached no handler: that, not the change, is what happened.
         throw (
           (guards && intercepted(target, guards, count)) ??
           afterInput(
@@ -278,11 +233,9 @@ export async function dispatchClick(
       if ('dialog' in released) return { dispatched, dialog: released.dialog };
     }
   } catch (error) {
-    // A command that timed out cannot be cancelled: its outcome is unknown, and it is not sent again.
     if (error instanceof Error && error.name === 'CdpTimeoutError') {
       return { dispatched: 'unknown' };
     }
-    // A sequence stopped by a check leaves no guard behind to cancel a later press.
     if (!guardsRead && !tab.dialog) await readGuards(ctx, target, ancestors).catch(() => null);
     throw error;
   } finally {

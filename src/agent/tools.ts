@@ -1,5 +1,3 @@
-// The agent's tools: the layer's catalogue as it is, plus the agent's own. One list for every model; `screenshot` is
-// offered to vision models only, and page script, devtools and uploads from a path are not in the list at all.
 import { argsJsonSchema, isReadOnly, TOOL_SPECS } from '@src/browser-control';
 import type { ToolDefinition } from '@src/llm';
 import { READ_ATTACHMENT_TOOL } from './attachments';
@@ -10,15 +8,11 @@ export type ToolKind = 'read' | 'wait' | 'mutate' | 'control' | 'state';
 
 export interface AgentTool extends ToolDefinition {
   name: string;
-  /** Where it comes from: the layer runs it, or the agent itself. */
   source: 'layer' | 'agent';
-  /** The group the tool belongs to. */
   group: 'reading' | 'acting' | 'files' | 'working';
-  /** `snapshot` and `done`: a run always has them, even with `disabled`. */
   required?: boolean;
 }
 
-/** Tools of the layer the agent never gets: page script, devtools, coordinates and selectors. */
 const NOT_OFFERED = new Set(['eval', 'devtools']);
 
 const GROUPS: Record<string, AgentTool['group']> = {
@@ -41,15 +35,12 @@ const GROUPS: Record<string, AgentTool['group']> = {
   upload: 'files',
 };
 
-/** Parameters the wrapper sets or the session decides, removed from what the model sees. */
 const HIDDEN: Record<string, string[]> = {
   '*': ['observe'],
   ask_user: ['timeoutMs'],
-  // The agent names attached files by id; the wrapper turns them into bytes.
   upload: ['paths', 'attachments'],
 };
 
-/** What the model gives `upload` in place of paths or bytes: the ids of files the user attached. */
 const ATTACHMENT_IDS = {
   type: 'array',
   items: { type: 'string' },
@@ -102,7 +93,6 @@ export const DONE_TOOL: AgentTool = {
   },
 };
 
-/** Every tool the agent can have, before switches and capabilities. */
 export function allTools(agentTools: AgentTool[] = []): AgentTool[] {
   const layer = TOOL_SPECS.filter(spec => spec.available && !NOT_OFFERED.has(spec.name) && GROUPS[spec.name]).map(
     spec =>
@@ -120,11 +110,6 @@ export function allTools(agentTools: AgentTool[] = []): AgentTool[] {
   return [...layer, DONE_TOOL, READ_ATTACHMENT_TOOL, SAVE_FILE_TOOL, ...MIGRANT_TOOLS, ...agentTools];
 }
 
-/**
- * The tools a run gets: every tool the model can use. The run keeps this list from start to end, so its prompt prefix
- * stays cached; it is checked again at dispatch. `disabled` is for the unit tests and scenario sets, which test that
- * check and keep requests small; the product never passes it.
- */
 export function toolsForRun(options: {
   disabled?: readonly string[];
   vision: boolean;
@@ -135,7 +120,6 @@ export function toolsForRun(options: {
   );
 }
 
-/** The kind of a call, for the execution policy. `tabs select` is ordered as a mutation. */
 export function kindOf(tool: string, args: Record<string, unknown>): ToolKind {
   if (tool === 'done' || tool === 'ask_user') return 'control';
   if (tool === 'wait') return 'wait';
@@ -154,7 +138,6 @@ export function kindOf(tool: string, args: Record<string, unknown>): ToolKind {
   return isReadOnly(spec, args) ? 'read' : 'mutate';
 }
 
-/** Page actions that create verification debt. */
 export const PAGE_ACTIONS = new Set([
   'click',
   'set',
@@ -168,11 +151,6 @@ export const PAGE_ACTIONS = new Set([
   'upload',
 ]);
 
-/**
- * Values the model types, as the page takes them: text. Models write a day or a year as a number (`17`, `1990`), and
- * the layer takes only text for a field, so one number would refuse a whole `fill_form` and nothing would be filled.
- * Numbers in `set`'s value, `type`'s text and each `fill_form` field's value become their text.
- */
 export function textValues(tool: string, args: Record<string, unknown>): Record<string, unknown> {
   const text = (v: unknown) =>
     typeof v === 'number' && Number.isFinite(v)

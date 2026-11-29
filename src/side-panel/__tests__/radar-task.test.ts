@@ -1,4 +1,3 @@
-// Every date on the radar can be started with Do it now: one the agent added without a task gets one of its own.
 import { describe, expect, it } from 'vitest';
 import { eventTask } from '../Radar';
 

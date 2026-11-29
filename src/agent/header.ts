@@ -1,5 +1,3 @@
-// The page header: a short block after the last message of every request, never stored, so the cached prefix stays
-// intact. Every page string in it is a quoted fragment; everything else is the extension's own text.
 import { quote } from '@src/browser-control';
 import type { PendingModal, TabsData } from '@src/browser-control';
 import type { PermissionMode } from '@src/store/types';
@@ -10,7 +8,6 @@ export interface HeaderInput {
   mode: PermissionMode;
   tabs: TabsData;
   tabInfo: (tabId: number) => { rev: number; pending: PendingModal[] } | null;
-  /** Tabs whose address changed since the model last saw them, not by the agent's own action. */
   changed: Array<{ tabId: number; url: string }>;
 }
 

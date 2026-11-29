@@ -1,5 +1,3 @@
-// The composer's model picker: a menu built like the mode menu, with the models and, under them, the reasoning effort
-// as one row of pills.
 import { useEffect, useRef, useState } from 'react';
 import type { ReasoningEffort, ReasoningSupport } from '@src/llm/catalogue';
 import type { ModelRef } from '@src/store/types';
@@ -8,20 +6,13 @@ import { CheckIcon, ChevronIcon } from '@src/ui/icons';
 
 export interface ModelChoice {
   ref: ModelRef;
-  /** The model's name and its provider's, as the menu lists it. */
   label: string;
-  /** The model's name alone, for the button. */
   name: string;
-  /** Whether the model reasons; absent when unknown. */
   capability?: ReasoningSupport;
 }
 
 const ALL: ReasoningEffort[] = ['none', 'low', 'medium', 'high'];
 
-/**
- * The effort row for a model: no row for a model with no effort choice, Low to High for one that cannot stop reasoning,
- * all four otherwise. A value the row does not offer shows as Low, which is what is sent.
- */
 export function effortRow(
   capability: ReasoningSupport | undefined,
   value: ReasoningEffort,
@@ -32,7 +23,6 @@ export function effortRow(
 }
 
 const sameRef = (a: ModelRef | null, b: ModelRef) => !!a && a.providerId === b.providerId && a.model === b.model;
-/** A model's value for the checks: the provider id (a UUID, with no colon) and the model name. */
 const valueOf = (ref: ModelRef) => `${ref.providerId}:${ref.model}`;
 
 export function ModelMenu({
@@ -46,7 +36,6 @@ export function ModelMenu({
   models: ModelChoice[];
   model: ModelRef | null;
   reasoning: ReasoningEffort;
-  /** A run is active: a change applies when the next run starts. */
   running: boolean;
   onModel: (model: ModelRef) => void;
   onReasoning: (reasoning: ReasoningEffort) => void;
@@ -56,7 +45,6 @@ export function ModelMenu({
   const button = useRef<HTMLButtonElement>(null);
   const chosen = models.find(m => sameRef(model, m.ref));
   const row = chosen ? effortRow(chosen.capability, reasoning) : null;
-  // The button names the effort for a model known to reason.
   const showEffort = !!row && (chosen?.capability === 'optional' || chosen?.capability === 'always');
   const label = chosen ? chosen.name : t(models.length ? 'composer.noModel' : 'composer.noModels');
 
@@ -76,8 +64,6 @@ export function ModelMenu({
   };
 
   return (
-    // Not positioned itself: the menu opens over the composer, from its left edge, so it fits a narrow panel. It closes
-    // when focus leaves it, so Escape never reaches the panel's Stop while it stays open.
     <div
       ref={root}
       className="flex min-w-0 shrink-[2]"
@@ -96,7 +82,6 @@ export function ModelMenu({
         className="flex min-w-0 items-center gap-1 rounded-full border border-transparent px-2 py-1 text-xs text-nb-muted hover:border-nb-border hover:text-nb-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 disabled:hover:border-transparent disabled:hover:text-nb-muted"
         onClick={() => setOpen(o => !o)}>
         <span className="truncate">{label}</span>
-        {/* In a narrow panel the effort goes first, then the name is cut. */}
         {showEffort && row ? (
           <span className="shrink-0 whitespace-nowrap max-[340px]:hidden">· {t(`reasoning.${row.shown}`)}</span>
         ) : null}
@@ -116,7 +101,6 @@ export function ModelMenu({
               !e.shiftKey &&
               (e.target as HTMLElement).getAttribute('role') === 'menuitemradio'
             ) {
-              // From any model, Tab goes to the effort row's checked pill.
               const pill = e.currentTarget.querySelector<HTMLElement>('[role="radio"][tabindex="0"]');
               if (pill) {
                 e.preventDefault();
@@ -140,7 +124,6 @@ export function ModelMenu({
                 type="button"
                 role="menuitemradio"
                 aria-checked={sameRef(model, m.ref)}
-                // One Tab stop for the list, so Tab goes on to the effort row; the arrow keys move within it.
                 tabIndex={sameRef(model, m.ref) || (!chosen && m === models[0]) ? 0 : -1}
                 data-value={valueOf(m.ref)}
                 className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
@@ -160,7 +143,6 @@ export function ModelMenu({
   );
 }
 
-/** One row of pills, a radio group: the arrow keys move and choose within it. */
 function EffortRow({
   row,
   value,
@@ -168,7 +150,6 @@ function EffortRow({
   onReasoning,
 }: {
   row: { pills: ReasoningEffort[]; shown: ReasoningEffort };
-  /** The stored effort, which may differ from the pill shown (None on a model that cannot stop shows Low). */
   value: ReasoningEffort;
   running: boolean;
   onReasoning: (reasoning: ReasoningEffort) => void;

@@ -1,5 +1,3 @@
-// Renders one of the extension's pages in a tab and captures it, so the product's UI can be looked at in
-// unattended runs. Storage can be seeded first (settings, providers, the theme).
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 

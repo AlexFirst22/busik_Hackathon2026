@@ -1,5 +1,3 @@
-// Settings → Data → Sites that worked: the pages where tasks reached their goal, with proof, by country and flag.
-// Export saves one text file per country into the Downloads folder: Migra Perun/<code>/sites.md.
 import { useState } from 'react';
 import { Button, Notice } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
@@ -14,7 +12,6 @@ import { SettingsCard } from './SettingsCard';
 
 const EMPTY: SavedSites = {};
 
-/** Saves each country's file under Downloads/Migra Perun/<code>/sites.md, replacing an older export. */
 async function exportSites(sites: SavedSites): Promise<number> {
   let saved = 0;
   for (const [country, list] of Object.entries(sites)) {
@@ -88,7 +85,6 @@ export function SitesCard() {
           <Button
             variant="primary"
             onClick={() =>
-              // The permission is asked inside the click, before anything is awaited: Chrome needs the gesture.
               void requestOptionalPermissions(['downloads']).then(async allowed => {
                 if (!allowed) return setMessage({ tone: 'warn', text: t('sites.needDownloads') });
                 const saved = await exportSites(sites).catch(() => 0);

@@ -1,4 +1,3 @@
-// The panel's state, built only from the worker's events.
 import type { Conversation, LivePair, QueuedMessage, RunStatus } from '@src/store/types';
 import type {
   AttachmentRef,
@@ -14,25 +13,19 @@ export interface PanelState {
   loaded: boolean;
   conversationId: string | null;
   conversation: Conversation | null;
-  /** The conversation's live model and effort; null when it has none and the panel makes one. */
   live: LivePair | null;
   entries: DisplayEntry[];
   streaming: { id: string; text: string } | null;
   status: RunStatus;
   reason?: string;
-  /** When the latest run began: the live elapsed time of the activity block. */
   startedAt?: string;
   queue: QueuedMessage[];
-  /** Queued messages given back on Stop, for the composer. */
   returned: QueuedMessage[];
   prompts: OpenPrompt[];
   error: string | null;
   history: ConversationSummary[];
-  /** The conversation's tabs. */
   tabs: ScopeTab[];
-  /** Files the worker made for the composer (a screenshot of the tab), oldest first; the app takes them. */
   attached: Array<{ ref: AttachmentRef; preview?: string }>;
-  /** Selections sent with "Ask Migra Perun about this", oldest first; the app takes them. */
   selections: Array<{ text: string; url: string; title: string }>;
 }
 

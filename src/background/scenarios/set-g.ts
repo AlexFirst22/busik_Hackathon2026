@@ -1,6 +1,3 @@
-// Fixture set G: permissions. First the hand-over policy of a product session (USER_STEP for payments and page
-// prompts, no page script), and blocked sites matched with siteOf in every check. The layer's own tests; the scenarios
-// with the scripted model are in set-g-loop.ts.
 import type {
   ConfirmRequest,
   Result,
@@ -22,7 +19,6 @@ import { refOf } from './set-c';
 const PAGE = `${FIXTURE_ORIGIN}/g-handover.html`;
 export const BLOCKED_SITE = '127.0.0.1:8787';
 
-/** A session as the extension's agent gets it: the hand-over policy, and the user's blocked sites. */
 export async function agentSession(
   ctx: ScenarioContext,
   url: string,
@@ -249,7 +245,7 @@ scenario(
       () => 'shared',
       (e: Error) => e.message,
     );
-    session.shareTab(tabId); // as if it was shared before the user blocked the site
+    session.shareTab(tabId);
     const r = await session.call('snapshot', { tabId });
     await closeSessions();
     return outcome(
@@ -274,11 +270,8 @@ scenario(
   },
 );
 
-// The host's policy for writes.
-
 const WRITES = `${FIXTURE_ORIGIN}/g-writes.html`;
 
-/** Answers every confirmation with `answer` after `delayMs`, and records the requests. */
 function scriptedUser(
   answer: 'approve' | 'approve-remember' | 'decline',
   delayMs = 0,
@@ -452,7 +445,6 @@ scenario(
   },
 );
 
-// The classifier enrichments.
 const ENRICH = `${FIXTURE_ORIGIN}/g-enrich.html`;
 
 scenario(
@@ -614,7 +606,6 @@ scenario(
   },
 );
 
-// Background tabs. Whether a tab becomes visible is the host's decision; the window is never focused.
 scenario(
   'G-6.6-hidden-open-select',
   'tabs open and select in a session the user is not watching',
@@ -667,7 +658,6 @@ scenario(
   },
 );
 
-// The agent goes to a page in the tab it works in, even from a page the debugger cannot attach to.
 scenario(
   'G-nav-from-restricted',
   'navigate from a chrome:// page',

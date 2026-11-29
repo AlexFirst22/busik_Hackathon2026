@@ -1,8 +1,3 @@
-// The plan of the user's goal (`plan_steps`), pinned above the composer: every step with its state, the form of the
-// step that needs the user's data (`request_fields`) right under that step, and a green tick with "Task completed" when
-// the run finished well. Step titles, notes and field labels are the model's text, shown as plain text.
-// Drawn in Simple Design System's style: a white card with a gray border, near-black buttons, and SDS green for
-// progress and the step numbers.
 import { useState } from 'react';
 import type { DisplayEntry, OpenPrompt } from '@src/ui/protocol';
 import type { FormField, PlanStep } from '@src/store/types';
@@ -27,7 +22,6 @@ function Check({ className = '' }: { className?: string }) {
   );
 }
 
-/** A step's number: solid green while it runs, a green tick when done, red when it failed, gray while it waits. */
 function StepMark({ step, n }: { step: PlanStep; n: number }) {
   const base =
     'relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums';
@@ -49,7 +43,6 @@ function StepMark({ step, n }: { step: PlanStep; n: number }) {
 
 const isSecret = (f: Field) => f.type === 'password' || f.type === 'code';
 
-/** A password field with Show and Hide. */
 function SecretInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const [shown, setShown] = useState(false);
   return (
@@ -69,16 +62,12 @@ function SecretInput({ id, value, onChange }: { id: string; value: string; onCha
   );
 }
 
-/** The form of a step: saved values filled in, and the question whether to keep new answers on this computer. */
 export function StepForm({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
   const fields = (Array.isArray(prompt.data.fields) ? prompt.data.fields : []) as Field[];
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(fields.map(f => [f.key, f.saved ?? f.known ?? ''])),
   );
   const [problem, setProblem] = useState<string | null>(null);
-  // New or changed answers are the ones to ask about; values offered from the profile and kept as they are need no ask.
-  // A value the agent knew from the user's own words is new to the profile, so keeping it is asked.
-  // Passwords and codes are never kept, so they never ask.
   const fresh = fields.some(
     f => !isSecret(f) && (values[f.key] ?? '').trim() && (values[f.key] ?? '').trim() !== (f.saved ?? ''),
   );
@@ -197,11 +186,8 @@ export function PlanCard({
   inline = false,
 }: {
   plan: Plan;
-  /** Drawn in the task view's scrolling column: no height of its own, and the outcome is the view's. */
   inline?: boolean;
-  /** The composer is folded: the steps may take more of the panel. */
   tall?: boolean;
-  /** Open forms; each is drawn under its step, or at the end when its step is not in the plan. */
   forms: OpenPrompt[];
   answer: (id: string, a: unknown) => void;
 }) {
@@ -220,7 +206,6 @@ export function PlanCard({
         </span>
       </div>
       <p className="-mt-1 text-[13px] text-nb-muted">{plain(plan.goal)}</p>
-      {/* The progress bar: SDS green on the secondary background. */}
       <div
         role="progressbar"
         aria-label={t('plan.progress', { done, total })}
@@ -236,7 +221,6 @@ export function PlanCard({
       <ol className="flex flex-col">
         {plan.steps.map((s, i) => (
           <li key={i} className="relative flex gap-3 pb-3 last:pb-0">
-            {/* The line that joins a step to the next one: green once the step is done. */}
             {i < total - 1 ? (
               <span
                 aria-hidden

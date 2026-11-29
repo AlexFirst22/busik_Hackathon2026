@@ -1,7 +1,3 @@
-// Scenarios for clicks, keys, dialogs and frames: form facts, text digests, implicit submission, approvals, dialogs
-// and points in out-of-process frames. Each reproduces a reported case in Chrome and checks it is closed. The cases
-// that need no browser, or a display Chrome for Testing does not have here (a device scale factor of 2), are unit
-// tests: window.test.ts, url-policy.test.ts, controller.test.ts.
 import type { Result, ScreenshotData, SnapshotData } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -14,14 +10,12 @@ const PAGE = `${FIXTURE_ORIGIN}/d-clicks-dialogs-frames.html`;
 const err = (r: Result) => (r.ok ? 'ok' : `${r.error?.code}/${r.error?.delivered}`);
 const counts = (tabId: number) => evaluate<Record<string, number>>(tabId, undefined, 'window.counts');
 
-/** Opens the page and snapshots all of it (the page is longer than the default window). */
 async function open(ctx: ScenarioContext): Promise<{ tabId: number; snap: Result<SnapshotData> }> {
   const tabId = await ctx.open(PAGE);
   await sleep(300);
   return { tabId, snap: (await ctx.call('snapshot', { window: 'page' })) as Result<SnapshotData> };
 }
 
-/** The refs of every outline line that matches, in order. */
 function refsOf(r: Result, pattern: RegExp): string[] {
   const lines = (r.page?.snapshot ?? '').split('\n').filter(l => pattern.test(l));
   const refs = lines.map(l => /\[(\w+)\]/.exec(l)?.[1]).filter((ref): ref is string => !!ref);
@@ -394,7 +388,6 @@ defineScenario({
   covers: 'a navigation that fails in the network is NAVIGATION_FAILED, not INTERNAL',
   async run(ctx) {
     await ctx.open(PAGE);
-    // Nothing listens on port 9 (discard): the connection is refused at once.
     const r = await ctx.call('navigate', { url: 'http://127.0.0.1:9/' });
     return outcome(
       'NAVIGATION_FAILED naming the network error',

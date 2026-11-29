@@ -16,7 +16,6 @@ interface Captured {
   body: Record<string, unknown>;
 }
 
-/** A fetch that records the request and answers 400, so nothing is retried. */
 function captureFetch() {
   const requests: Captured[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -191,7 +190,6 @@ describe('providers', () => {
   it('Bedrock: no part of the key comes back in a refused turn', async () => {
     const token = 'IQoJb3JpZ2luX2VjEXAMPLE/session+token==';
     const secret = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY';
-    // The token also as JSON may write it, with `/` escaped: parsed, it is the token again.
     const escaped = token.replaceAll('/', '\\/');
     const body = `{"message":"The request signature we calculated does not match. x-amz-security-token:${token} ${encodeURIComponent(token)} ${secret} ${escaped}"}`;
     const fetch = vi.fn(
@@ -242,7 +240,6 @@ describe('redactingFetch', () => {
       expect(response.headers.get('x-amzn-requestid')).toBe('r1');
       const text = await response.text();
       expect(text).not.toContain(key.split(':')[0]);
-      // A part under 8 characters is not replaced.
       expect(text).toContain('and short');
       expect(JSON.parse(text).message).toMatch(/^bad key /);
     }
@@ -269,12 +266,10 @@ describe('helpers', () => {
     expect(bedrockRegion('eu-central-1')).toBe('eu-central-1');
     expect(bedrockRegion('https://bedrock-runtime.ap-southeast-2.amazonaws.com')).toBe('ap-southeast-2');
     expect(bedrockRegion(' US-GOV-WEST-1 ')).toBe('us-gov-west-1');
-    // Only a region reaches the host name: anything else would send the key to another host.
     for (const text of ['evil.example#', 'us-east-1.evil.example', 'us-east-1#', 'https://us-east-1', 'eu-west-1/x']) {
       expect(bedrockRegion(text)).toBeUndefined();
     }
     expect(bedrockRegion('https://bedrock-runtime.eu-west-1.amazonaws.com.evil.example')).toBeUndefined();
-    // Regions whose endpoints are not under amazonaws.com.
     for (const text of ['cn-north-1', 'us-iso-east-1', 'us-isob-east-1', 'eu-isoe-west-1', 'eusc-de-east-1']) {
       expect(bedrockRegion(text)).toBeUndefined();
     }

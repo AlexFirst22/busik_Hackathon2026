@@ -61,7 +61,6 @@ describe('testConnection', () => {
   });
 });
 
-/** CRC-32 (IEEE), as AWS's event stream frames carry it. */
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const byte of bytes) {
@@ -71,7 +70,6 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** One frame of AWS's event stream: an event of a type, with a JSON payload. */
 function frame(eventType: string, payload: unknown): Uint8Array {
   const text = new TextEncoder();
   const headers: number[] = [];
@@ -97,7 +95,6 @@ function frame(eventType: string, payload: unknown): Uint8Array {
   return out;
 }
 
-/** A streamed Converse reply: a call to the test tool, or a short text. */
 function converse(reply: 'tool' | 'text'): Response {
   const block =
     reply === 'tool'
@@ -145,13 +142,11 @@ describe('the effort probe on Bedrock', () => {
     const { fetch, bodies } = bedrockProbe();
     const r = await testConnection(bedrockSpec('global.moonshotai.kimi-k3'), { fetch }, { none: true, reasons: true });
     expect(r).toMatchObject({ ok: true, toolCalling: true, tested: { reasons: false } });
-    // The tool probe and one effort probe; no None probe for a model that does not take the option.
     expect(bodies).toHaveLength(2);
     expect(JSON.stringify(bodies[1])).not.toContain('reasoningConfig');
   });
 
   it('leaves "reasons" unknown when the option reaches the model, since Bedrock reports no reasoning tokens', async () => {
-    // Nova 2 Lite takes Bedrock's reasoning config; Claude takes Anthropic's thinking, a different branch of the SDK.
     for (const [id, sent] of [
       ['global.amazon.nova-2-lite-v1:0', 'reasoningConfig'],
       ['global.anthropic.claude-sonnet-4-6', 'thinking'],
@@ -171,7 +166,6 @@ describe('the probes', () => {
   const plain = () => sse([chunk({ role: 'assistant', content: 'ok' }), chunk({}, 'stop')]);
   const spec = { kind: 'openai-compatible' as const, modelName: 'm', baseUrl: 'http://x/v1' };
 
-  /** Answers the tool probe with a tool call and every later probe with `answer`. */
   function probe(answer: (body: Record<string, unknown>) => Response) {
     const bodies: Array<Record<string, unknown>> = [];
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -226,11 +220,9 @@ describe('the probes', () => {
     expect((await testConnection(spec, { fetch: taking.fetch }, { none: true, reasons: true })).tested).toEqual({
       acceptsNone: true,
     });
-    // Through the row's map: GPT-5 is asked with `minimal`.
     const mapped = probe(() => plain());
     await testConnection(spec, { fetch: mapped.fetch }, { none: true, reasons: true, noneWire: 'minimal' });
     expect(mapped.efforts()).toEqual(['low', 'minimal']);
-    // Not for a model that does not reason.
     const not = probe(() => refuse('unknown field reasoning_effort'));
     await testConnection(spec, { fetch: not.fetch }, { none: true });
     expect(not.efforts()).toEqual(['low', 'medium', 'high']);
@@ -246,7 +238,6 @@ describe('the probes', () => {
   });
 
   it('runs no effort probe on a first-party kind', async () => {
-    // Anthropic's stream with a call to the test tool, so the probes after it would run if they were asked.
     const events = [
       [
         'message_start',
@@ -365,8 +356,6 @@ describe('listModels', () => {
       return Response.json(url.includes('/inference-profiles') ? bedrock.inferenceProfiles : bedrock.foundationModels);
     }) as unknown as typeof globalThis.fetch;
     const list = await listModels({ kind: 'bedrock', apiKey: 'bedrock-key', baseUrl: 'ap-southeast-1' }, fetch);
-    // Counted from the recording separately: 33 profiles of active models, and the one model Bedrock runs on demand
-    // by its own id.
     expect(list.models).toHaveLength(34);
     expect(list.hidden).toHaveLength(44);
     expect(list.models).toEqual(
@@ -380,7 +369,6 @@ describe('listModels', () => {
         'global.anthropic.claude-sonnet-5',
       ]),
     );
-    // Models that run only through a profile, by their own id, and a profile of a legacy model.
     expect(list.hidden).toEqual(
       expect.arrayContaining([
         'amazon.nova-micro-v1:0',
@@ -388,12 +376,10 @@ describe('listModels', () => {
         'apac.anthropic.claude-3-haiku-20240307-v1:0',
       ]),
     );
-    // Embedding models are in neither list, nor are their profiles.
     const all = [...list.models, ...list.hidden];
     for (const id of ['cohere.embed-v4:0', 'global.cohere.embed-v4:0']) {
       expect(all).not.toContain(id);
     }
-    // A profile comes right before the model it runs.
     expect(list.models.indexOf('global.anthropic.claude-sonnet-5') + 1).toBe(
       list.models.indexOf('anthropic.claude-sonnet-5'),
     );
@@ -540,7 +526,6 @@ describe('listModels', () => {
   });
 });
 
-// The lists as the vendors returned them on 2026-10-11, trimmed to the fields the filter reads.
 describe('listModels over the recorded lists', () => {
   const list = (kind: 'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'ollama', body: unknown = recorded[kind]) =>
     listModels({ kind, apiKey: 'k' }, (async () => Response.json(body)) as unknown as typeof globalThis.fetch);
@@ -551,11 +536,9 @@ describe('listModels over the recorded lists', () => {
     expect(models).toEqual(
       expect.arrayContaining(['gpt-6.1-sol', 'gpt-5.5', 'gpt-5.4-pro', 'gpt-4.1', 'o3', 'chat-latest']),
     );
-    // Retired or deprecated by date.
     expect(hidden).toEqual(
       expect.arrayContaining(['gpt-5-chat-latest', 'gpt-5.3-chat-latest', 'o4-mini', 'gpt-4-turbo', 'babbage-002']),
     );
-    // By name.
     expect(hidden).toEqual(
       expect.arrayContaining([
         'gpt-image-2',
@@ -586,7 +569,6 @@ describe('listModels over the recorded lists', () => {
     const created = new Map(recorded.openrouter.data.map((m: { id: string; created: number }) => [m.id, m.created]));
     const dates = or.models.map(id => created.get(id) as number);
     expect(dates).toEqual([...dates].sort((a, b) => b - a));
-    // Gemini gives no date: its own models by version, newest first, an alias above them, then Gemma.
     const gemini = (await list('gemini')).models;
     expect(gemini.slice(3, 6)).toEqual(['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.7-flash']);
     expect(gemini.indexOf('gemini-3.1-pro-preview')).toBeLessThan(gemini.indexOf('gemini-2.5-pro'));

@@ -1,6 +1,3 @@
-// The notice for Auto mode: what the agent does on its own in this mode. The panel shows it once per profile, the first
-// time Auto is chosen there, until "Got it"; Settings → General shows it whenever Auto is the default mode, with no
-// button.
 import { settingsStorage } from '@src/store/settings';
 import { t } from './i18n';
 

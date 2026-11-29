@@ -73,7 +73,6 @@ describe('context detection', () => {
   });
 
   it('takes a loaded window as the window, above and below the row and the default; another number only lowers', () => {
-    // qwen3:8b has a row of 32,768; `mystery` gets the local default, 16,384.
     for (const [modelName, known] of [
       ['qwen3:8b', 32_768],
       ['mystery', 16_384],

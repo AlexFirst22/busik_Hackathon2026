@@ -1,6 +1,3 @@
-// Settings → Providers: the API key and the provider name. A saved key is hidden and cannot be edited, only cleared; a
-// new key is a draft, shown in plain text with the eye, until the check saves it or the cross drops it. A name edit is
-// a draft the same way. Storage changes only on save or clear.
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 
@@ -21,14 +18,12 @@ defineCheck({
     const tab = await chrome.tabs.create({ url: chrome.runtime.getURL('/options.html#providers'), active: true });
     try {
       await waitForLoad(tab.id!);
-      // Zoomed out so the key field is in the capture.
       await chrome.tabs.setZoom(tab.id!, 0.6);
       await sleep(800);
       const failures: string[] = [];
       const keyField = async () =>
         (await options('field', { label: 'API key' })) as unknown as { type: string; readOnly: boolean; value: string };
 
-      // The saved key: hidden, read-only, and only Clear key.
       const savedField = await keyField();
       if (!savedField?.readOnly || savedField.value.includes('old-key'))
         failures.push('the saved key is editable or shown');
@@ -39,7 +34,6 @@ defineCheck({
       await sleep(200);
       if ((await storedKey()) !== undefined) failures.push('Clear key did not remove the key');
 
-      // A new key: hidden as typed, shown by the eye, dropped by the cross.
       await options('fill', { label: 'API key', text: 'dropped-key' });
       await sleep(200);
       if ((await keyField())?.type !== 'password') failures.push('the new key is not hidden as typed');
@@ -53,7 +47,6 @@ defineCheck({
       if ((await storedKey()) !== undefined) failures.push('Cancel stored the key');
       if ((await options('click', { label: 'Save key' })).ok) failures.push('Save key still shown after Cancel');
 
-      // Saved only with the check.
       await options('fill', { label: 'API key', text: 'new-key' });
       await sleep(200);
       if ((await storedKey()) !== undefined) failures.push('the key was stored while still a draft');
@@ -76,8 +69,6 @@ defineCheck({
       await sleep(200);
       if ((await storedName()) !== 'My Claude') failures.push('Cancel changed the stored name');
 
-      // The Add a provider menu: OpenAI, Anthropic, Google Gemini and AWS Bedrock first, and opened above its button
-      // when the button is at the bottom of the window, so the whole menu shows.
       await chrome.tabs.setZoom(tab.id!, 1);
       await sleep(300);
       if (!(await options('click', { label: 'Add a provider: OpenAI', scroll: true })).ok)

@@ -1,7 +1,3 @@
-// Sharing a tab that another conversation holds, through the real panel and port: the "Move it here?" card opens, and
-// its answer reaches the worker although the command that opened it is still waiting for it. Covers the tab picked with
-// @ before the first message (shared when the message is sent) and the tab shared with @ in a running conversation. The
-// moved tab's open panel then shows the conversation it joined.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -44,7 +40,6 @@ defineCheck({
     const report: Record<string, unknown> = {};
     let viewB: chrome.tabs.Tab | undefined;
     try {
-      // Conversation A holds the tab.
       await scriptReplies([{ text: 'A answered.' }]);
       await panel(held.id!, 'type-send', { text: 'First conversation' });
       await waitForText(held.id!, 'A answered.');
@@ -53,7 +48,6 @@ defineCheck({
       await waitForLoad(viewB.id!);
       await sleep(600);
       const title = (await chrome.tabs.get(held.id!)).title ?? '';
-      // Conversation B picks it with @ before its first message, then sends.
       report.picked = await pickWithAt(mine.id!, title);
       await scriptReplies([{ text: 'B answered with both tabs.' }]);
       await panel(mine.id!, 'type-send', { text: 'Second conversation' });
@@ -69,7 +63,6 @@ defineCheck({
       const b = await scopeOf(mine.id!);
       report.cardClosed = !(await panel(mine.id!, 'read')).body.includes('Another conversation is using this tab');
       report.moved = !!b && b !== a && (await scopeOf(held.id!)) === b;
-      // The moved tab's open panel follows it to the conversation it joined.
       report.panelFollowed = await waitForText(held.id!, 'Second conversation')
         .then(() => true)
         .catch(() => false);

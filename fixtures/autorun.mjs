@@ -1,19 +1,3 @@
-// Unattended run of the test extension's checks and scenarios, for development.
-//
-//   node fixtures/autorun.mjs <check>[,<check>...] [--args '<json>'] [--headful] [--no-build] [--timeout <s>]
-//                             [--scale <device scale factor>] [--product-permissions]
-//
-// It builds the extension into .output/autorun with WXT_AUTORUN_URL set, starts the fixture server with one
-// queued job, and starts Chrome for Testing as a plain process with the extension loaded. The extension asks the
-// server for the job, runs it in its service worker and posts the reports back. Nothing connects to Chrome over
-// CDP: the only CDP client is the extension itself, through chrome.debugger.
-//
-// The autorun build requires the permissions the product only asks for (tab groups, notifications, downloads), so the
-// checks that use them run without a click. --product-permissions builds with the product's lists instead, into
-// .output/autorun-product, for the checks of the features without them (`without-permissions`); the checks that need
-// the permissions (`panel-tabs`, `panel-save`, ...) are not run with it.
-//
-// Chrome: CHROME_PATH, or the stable Chrome for Testing that pnpm install-chrome put in ~/.cache/puppeteer/chrome.
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -59,7 +43,6 @@ const chromeArgs = [
   `--user-data-dir=${profile}`,
   `--load-extension=${outDir}`,
   `--disable-extensions-except=${outDir}`,
-  // Chrome for Testing never touches the real macOS Keychain: it keeps its passwords and cookies' key in a mock one.
   '--use-mock-keychain',
   '--no-first-run',
   '--no-default-browser-check',
@@ -67,16 +50,12 @@ const chromeArgs = [
   '--enable-logging=stderr',
   '--v=0',
   '--window-size=1280,900',
-  // A fake microphone (a tone) that is allowed without a prompt, so the voice check can record.
   '--use-fake-device-for-media-stream',
   '--use-fake-ui-for-media-stream',
-  // The interface follows the browser's language by default, so checks pin it to English whatever the machine's is.
   '--lang=en-US',
   '--accept-lang=en-US',
-  // A display with more than one device pixel per CSS pixel (a Retina display is 2).
   ...(option('--scale') ? [`--force-device-scale-factor=${option('--scale')}`] : []),
   ...(flag('--headful') ? [] : ['--headless=new']),
-  // Headless Chrome announces itself in its user agent, and some real sites then serve a block page.
   ...(flag('--real-ua')
     ? [
         '--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36',
@@ -126,11 +105,9 @@ try {
 
 const resultsDir = join(root, 'fixtures', '.results');
 mkdirSync(resultsDir, { recursive: true });
-// A long list of checks is named by its first ones and a count, within the file system's 255-byte limit.
 const label =
   names.join('+').length <= 120 ? names.join('+') : `${names.slice(0, 3).join('+')}+${names.length - 3}-more`;
 const file = join(resultsDir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${label}.json`);
-// Images in reports (data URLs) are written next to the JSON and replaced with their path.
 let imageCount = 0;
 const extractImages = value => {
   if (typeof value === 'string' && value.startsWith('data:image/png;base64,')) {

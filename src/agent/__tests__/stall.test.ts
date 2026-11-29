@@ -1,5 +1,3 @@
-// A reply without a tool call: an answer ends the run; an empty reply, an announcement, or a reply that leaves the plan
-// unfinished makes the agent go on, and after two such replies in a row the run pauses with Continue.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
@@ -39,7 +37,6 @@ async function setup(script: ScriptedReply[]) {
     signal: new AbortController().signal,
     emit: () => undefined,
     turnCap: 100,
-    // The worker's tools: plan_steps goes through.
     agentTool: async call => ({ text: `${call.toolName} · ok`, isError: false }),
   });
   return { c, loop };

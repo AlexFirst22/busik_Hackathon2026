@@ -1,4 +1,3 @@
-// The only entry other code may import. Everything the extension uses from the layer is exported here.
 import { Controller } from './core/controller';
 import { chromeEpochStore, chromeTabHost } from './host/chrome-host';
 import { chromeAttacher } from './host/connection';
@@ -16,7 +15,7 @@ export { ProbeClient } from './core/probe-client';
 export { cutText, defuse, quote, untrusted } from './core/text';
 export type { ContentSource, DefuseOptions } from './core/text';
 export { siteOf } from './core/site';
-export { fileName, isFileResponse } from './core/files';
+export { base64Bytes, fileName, isFileResponse, MAX_CAUGHT_FILE, responseBase64 } from './core/files';
 export type { CaughtFile } from './core/files';
 export { PROBE_SOURCE, PROBE_WORLD_NAME } from './probe';
 export type { ProbeState } from './probe';
@@ -30,7 +29,6 @@ export { chromeTabHost, chromeEpochStore } from './host/chrome-host';
 export { PuppeteerFrameTopology, listFrames, readFrameTree, checkFrameAccessors } from './host/frame-topology';
 export type { FrameInfo, AccessorCheck } from './host/frame-topology';
 
-/** The controller wired to Chrome: chrome.debugger through Puppeteer, chrome.tabs, chrome.storage. */
 export function createChromeController(options: { prompt?: UserPrompt } = {}): Promise<Controller> {
   return Controller.create({
     attacher: chromeAttacher,

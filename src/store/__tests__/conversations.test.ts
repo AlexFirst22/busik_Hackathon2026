@@ -39,7 +39,6 @@ describe('conversations', () => {
     expect(b.parentId).toBe(a.id);
     expect((await activeBranch(c.id)).map(e => e.id)).toEqual([a.id, b.id]);
 
-    // Editing the first message starts a new branch from its parent; the old branch stays in the store.
     const edited = await appendEntry(c.id, { type: 'message', message: user('first, edited') }, { parentId: null });
     expect((await activeBranch(c.id)).map(e => e.id)).toEqual([edited.id]);
     expect(await getEntries(c.id)).toHaveLength(3);

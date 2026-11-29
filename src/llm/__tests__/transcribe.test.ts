@@ -37,7 +37,6 @@ describe('voice models', () => {
     expect(languageOptions('gemini')).toEqual({});
     expect(languageOptions('gemini', 'zh-CN')).toEqual({ google: { languageCodes: ['cmn-Hans-CN'] } });
     expect(languageOptions('gemini', 'en-GB')).toEqual({ google: { languageCodes: ['en-GB'] } });
-    // Not in Gemini's list: detected.
     expect(languageOptions('gemini', 'zh-TW')).toEqual({});
     expect(languageOptions('gemini', 'es-ES')).toEqual({});
   });

@@ -1,5 +1,3 @@
-// The open-source packages the extension ships (Settings → About): every runtime dependency of package.json, with its
-// licence. A unit test keeps this list in step with package.json.
 export const LICENCES: Array<{ name: string; licence: string; url: string }> = [
   { name: '@ai-sdk/amazon-bedrock', licence: 'Apache-2.0', url: 'https://github.com/vercel/ai' },
   { name: '@ai-sdk/anthropic', licence: 'Apache-2.0', url: 'https://github.com/vercel/ai' },

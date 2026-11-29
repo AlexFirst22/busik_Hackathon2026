@@ -1,6 +1,3 @@
-// Cards. Titles and fixed lines are the extension's own strings; page and agent text is shown as plain text with
-// control, zero-width and bidirectional characters removed. A card never takes focus when it appears, and its keys work
-// only while it has focus.
 import { useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { OpenPrompt } from '@src/ui/protocol';
@@ -9,7 +6,6 @@ import type { MessageKey } from '@src/ui/i18n';
 import { requestOptionalPermissions, useGrantedPermissions } from '@src/ui/optional-permissions';
 import { StepForm } from './PlanCard';
 
-/** Page or model text for a card: one line of plain text with invisible and control characters removed. */
 export function plain(text: unknown): string {
   return (
     String(text ?? '')
@@ -20,11 +16,6 @@ export function plain(text: unknown): string {
   );
 }
 
-/**
- * Shows the tab a card is about, with the chat open on it too: Chrome keeps a side panel open only on the tab it was
- * opened on, so without this the card and its Done would vanish with the switch. `sidePanel.open` is accepted only
- * inside the user's click, so it goes first, before anything is awaited.
- */
 function showTab(tabId?: number): void {
   if (tabId === undefined) return;
   chrome.sidePanel?.open({ tabId }).catch(() => undefined);
@@ -42,12 +33,9 @@ function Frame({
   children: ReactNode;
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
 }) {
-  // SDS: a white card with a gray border; the user's own step stands out in SDS yellow. The bar names the kind:
-  // near-black for a write, yellow for the user's step, green for the agent's question.
   const border = tone === 'yours' ? 'border-nb-warning' : tone === 'write' ? 'border-nb-accent' : 'border-nb-border';
   const bar = tone === 'yours' ? 'bg-nb-warning' : tone === 'write' ? 'bg-nb-accent' : 'bg-nb-positive';
   return (
-    // The card answers keys only while it has focus, so it can be focused.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
@@ -72,7 +60,6 @@ function Buttons({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2 pt-1">{children}</div>;
 }
 
-// SDS buttons: Primary near-black, Neutral white with a gray border, Subtle as a link; 8px corners.
 const btn = 'inline-flex items-center rounded-lg px-3 py-2 text-[13px] font-medium leading-none transition-colors';
 const primary = `${btn} border border-nb-primary-border bg-nb-primary text-nb-on-primary hover:bg-nb-primary-hover`;
 const secondary = `${btn} border border-nb-border bg-nb-bg text-nb-fg hover:bg-nb-surface`;
@@ -195,7 +182,6 @@ function TakeoverCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unkn
 function InputCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
   const d = prompt.data;
   const [value, setValue] = useState('');
-  /** An answer that looks like a card number is held once, with the composer's warning. */
   const [held, setHeld] = useState<string | null>(null);
   const site = plain(d.site);
   return (
@@ -236,7 +222,6 @@ function InputCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
 }
 
 function ConfirmCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
-  // Looking for a verification code in the user's Gmail: asked every time, with "it came by SMS" as an answer.
   if (prompt.data.variant === 'email-code')
     return (
       <Frame title={t('card.emailCode.title')} tone="agent">
@@ -270,14 +255,8 @@ function ConfirmCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unkno
   );
 }
 
-/** Saving a file needs these, and Open and Show in folder on the saved file need the second. */
 const SAVE_PERMISSIONS = ['downloads', 'downloads.open'] as const;
 
-/**
- * The Save file card: the file the agent wants to save, in Ask mode, and in Auto mode until saving is allowed. When
- * Chrome's permission to save is missing, Save and Save as ask for it first, straight from the click, and answer only
- * when it is allowed.
- */
 function SaveFileCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
   const d = prompt.data;
   const granted = useGrantedPermissions();
@@ -285,7 +264,6 @@ function SaveFileCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unkn
   const [refused, setRefused] = useState(false);
   const save = (choice: 'save' | 'save-as') => {
     if (allowed) return answer(choice);
-    // No await before the request: Chrome takes it only while the click lasts.
     void requestOptionalPermissions(SAVE_PERMISSIONS).then(ok => (ok ? answer(choice) : setRefused(true)));
   };
   return (
@@ -337,7 +315,6 @@ export function Cards({ prompts, answer }: { prompts: OpenPrompt[]; answer: (id:
           case 'save-file':
             return <SaveFileCard key={p.id} prompt={p} answer={reply} />;
           case 'form':
-            // A form with no plan to stand under (PlanCard draws the others).
             return (
               <Frame key={p.id} title={t('form.title', { step: Number(p.data.step) || 1 })} tone="agent">
                 <StepForm prompt={p} answer={reply} />
@@ -351,7 +328,6 @@ export function Cards({ prompts, answer }: { prompts: OpenPrompt[]; answer: (id:
   );
 }
 
-/** A card number, by its digits and the Luhn check (the composer warns before sending one). */
 export function containsCardNumber(text: string): boolean {
   for (const match of text.matchAll(/(?:\d[ -]?){13,19}/g)) {
     const digits = match[0].replace(/\D/g, '');

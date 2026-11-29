@@ -4,7 +4,6 @@ import { PROBE_SOURCE } from '../index';
 describe('probe string', () => {
   it('is self-contained: it runs with nothing from the module in scope', () => {
     const scope = {} as Record<string, unknown>;
-    // Evaluate with a fresh global object, as the isolated world would; no DOM APIs are needed to install.
     new Function('globalThis', PROBE_SOURCE)(scope);
     const probe = scope.__nbProbe as { version: number; mutations(): number };
     expect(probe.version).toBe(1);
@@ -28,7 +27,6 @@ describe('approximateName, the classifier’s fallback name', () => {
   const scope = {} as Record<string, unknown>;
   new Function('globalThis', PROBE_SOURCE)(scope);
   const probe = scope.__nbProbe as { approximateName(el: unknown): string };
-  /** An element as approximateName reads it: tag, type, value, rendered text and attributes; no labels. */
   const element = (tagName: string, props: Record<string, unknown>, attrs: Record<string, string> = {}) => ({
     tagName,
     innerText: '',

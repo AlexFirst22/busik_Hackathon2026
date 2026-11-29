@@ -1,7 +1,3 @@
-// The activity block: a status line for the run, "Thinking…", "Working…" or "Waiting for you…" with the time so far
-// while it works, then "Worked for 12s", which opens one row per tool call in plain language, with its status, the
-// effect when the page did not react, how a write was allowed, and on expanding, the arguments (typed values masked),
-// the receipt and the error hint. Page strings are text nodes only.
 import { useEffect, useState } from 'react';
 import type { ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
@@ -9,7 +5,6 @@ import type { MessageKey } from '@src/ui/i18n';
 import { activityLine, maskArgs } from './activity-label';
 import { ChevronIcon, SpinnerIcon } from '@src/ui/icons';
 
-/** What a working run is doing: waiting for the model, running a tool, or waiting for the user's answer. */
 export type Phase = 'thinking' | 'working' | 'waiting';
 
 const PHASES: Record<Phase, MessageKey> = {
@@ -33,13 +28,11 @@ const STATUS: Partial<Record<ToolRow['status'], Parameters<typeof t>[0]>> = {
   failed: 'act.failed',
 };
 
-/** The phase of a working run from its rows: a card waiting for the user, then a tool running, else the model. */
 export function phaseOf(rows: ToolRow[], waiting: boolean): Phase {
   if (waiting || rows.some(r => r.status === 'waiting')) return 'waiting';
   return rows.some(r => r.status === 'running') ? 'working' : 'thinking';
 }
 
-/** "4s", "2m 5s", "1h 3m". */
 export function elapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
@@ -50,7 +43,6 @@ export function elapsed(ms: number): string {
   return t('activity.seconds', { s });
 }
 
-/** The current time, every second while `live`. */
 export function useNow(live: boolean): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -62,10 +54,6 @@ export function useNow(live: boolean): number {
   return now;
 }
 
-/**
- * `phase` is set while the run works and `start` is when it began, in ms; `end`, when its last reply came, gives
- * "Worked for" once it has stopped.
- */
 export function Activity({ rows, phase, start, end }: { rows: ToolRow[]; phase?: Phase; start: number; end?: number }) {
   const [open, setOpen] = useState(false);
   const now = useNow(!!phase);

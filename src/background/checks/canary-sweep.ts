@@ -1,6 +1,3 @@
-// The canary sweep: every tool, and the error paths that print page text, run against a page that puts the canary in
-// every place a page controls. Every occurrence of the canary in a result's text must be inside a page-content
-// boundary or a «…» quote; one anywhere else fails the check and names the call and the line.
 import type { Result, Session } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { layer } from '../layer';
@@ -14,7 +11,6 @@ import { sleep } from './helpers';
 
 export const CANARY = /kq7canary/i;
 
-/** The lines of a text where the canary stands outside every boundary and every quote. */
 export function canaryLeaks(text: string): string[] {
   const outside = text
     .replace(/<<<page-content ([0-9a-f]+)[^\n]*>>>[\s\S]*?<<<end-page-content \1>>>/g, '')
@@ -33,7 +29,6 @@ interface Swept {
   call: string;
   code: string;
   leaks: string[];
-  /** For the ledger: the call and its stored result. */
   tool: string;
   args: Record<string, unknown>;
   result: unknown;
@@ -112,7 +107,6 @@ export async function sweep(session: Session, tabId: number): Promise<Swept[]> {
   await run('rename a button', 'click', { target: { ref: refOf(outline, /button "Rename me"/) }, observe: 'diff' });
   await run('click it again by its old ref', 'click', { target: { ref: refOf(outline, /button "Rename me"/) } });
 
-  // Dialogs: the message is page text in pending modals, signals, errors and handle_dialog.
   outline = await snap();
   await run('open an alert', 'click', { target: { ref: refOf(outline, /button "Open alert"/) }, observe: 'diff' });
   await run('read while the dialog is open', 'snapshot', {});
@@ -121,7 +115,6 @@ export async function sweep(session: Session, tabId: number): Promise<Swept[]> {
   await run('open a confirm', 'click', { target: { ref: refOf(outline, /button "Open confirm"/) } });
   await run('dismiss the confirm', 'handle_dialog', { accept: false });
 
-  // Navigation: addresses and titles.
   outline = await snap();
   await run('follow a link', 'click', { target: { ref: refOf(outline, /link "Kq7Canary link"/) }, observe: 'diff' });
   await run('back', 'navigate', { action: 'back', observe: 'diff' });
@@ -149,7 +142,6 @@ export async function sweep(session: Session, tabId: number): Promise<Swept[]> {
   }
   await run('tabs open refused', 'tabs', { action: 'open', url: 'javascript:Kq7Canary' });
 
-  // A download the page starts: its suggested file name is page text in the receipt.
   outline = await snap();
   await run('click a download link', 'click', { target: { ref: refOf(outline, /link "Get the report file"/) } });
   for (const item of await chrome.downloads.search({ filenameRegex: 'Kq7Canary' })) {
@@ -157,7 +149,6 @@ export async function sweep(session: Session, tabId: number): Promise<Swept[]> {
     await chrome.downloads.erase({ id: item.id }).catch(() => undefined);
   }
 
-  // A form submission: classified, confirmed by the scripted user, and the destination address in the receipt.
   outline = await snap();
   await run('set the query', 'set', { target: { ref: refOf(outline, /textbox "Kq7Canary query"/) }, value: 'x' });
   await run('submit with Enter', 'press', {
@@ -168,7 +159,6 @@ export async function sweep(session: Session, tabId: number): Promise<Swept[]> {
   return out;
 }
 
-/** The ledger the extension would write from these calls, rendered as the note the model reads. */
 function ledgerOf(calls: Swept[]): string {
   const entries = calls.flatMap((c, i): Array<EntryOf<'message'>> => {
     const base = { type: 'message' as const, parentId: null, conversationId: 'sweep', at: '' };
@@ -215,8 +205,6 @@ defineCheck({
       const swept = await sweep(session, tab.id!);
       const leaking = swept.filter(s => s.leaks.length).map(({ call, code, leaks }) => ({ call, code, leaks }));
       if (leaking.length) throw new Error(`The canary leaked:\n${JSON.stringify(leaking, null, 1)}`);
-      // The ledger: written by code from the same calls, plus calls whose arguments carry the canary as a model would
-      // supply it. Every canary in it must be quoted.
       const ledger = ledgerOf([
         ...swept,
         {

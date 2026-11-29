@@ -1,5 +1,3 @@
-// Accessibility.getFullAXTree payload types and small helpers.
-
 export interface AXValue {
   type: string;
   value?: unknown;
@@ -13,7 +11,6 @@ export interface AXProperty {
 export interface AXNode {
   nodeId: string;
   ignored: boolean;
-  /** Why the node is ignored (aria-hidden, not rendered, ...), as getPartialAXTree reports it. */
   ignoredReasons?: AXProperty[];
   role?: AXValue;
   chromeRole?: AXValue;
@@ -45,7 +42,6 @@ export function property(node: AXNode, name: string): unknown {
   return node.properties?.find(p => p.name === name)?.value.value;
 }
 
-/** Collapses whitespace runs, drops private-use glyphs, trims (the port's cleanText, plus newlines). */
 export function cleanText(input: string): string {
   let out = '';
   let space = false;

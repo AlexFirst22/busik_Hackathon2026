@@ -1,8 +1,5 @@
-// `save_file`: text the agent made, saved to the Downloads folder. The file name must end in an extension that matches
-// its type, so a program or a script cannot be saved under a harmless name.
 import type { AgentTool } from './tools';
 
-/** The types a file may have, by extension. */
 export const SAVE_TYPES: Record<string, string> = {
   csv: 'text/csv',
   md: 'text/markdown',
@@ -11,7 +8,6 @@ export const SAVE_TYPES: Record<string, string> = {
   html: 'text/html',
 };
 
-/** At most this much text; a file is a summary, a table or a report, not a dump. */
 export const MAX_SAVE = 5 * 1024 * 1024;
 
 export const SAVE_FILE_TOOL: AgentTool = {
@@ -34,13 +30,11 @@ export const SAVE_FILE_TOOL: AgentTool = {
 
 export type SaveCheck = { ok: true; filename: string; mimeType: string; bytes: number } | { ok: false; reason: string };
 
-/** Checks a `save_file` call before anything is saved. */
 export function checkSave(args: Record<string, unknown>): SaveCheck {
   const raw = typeof args.filename === 'string' ? args.filename.trim() : '';
   const content = typeof args.content === 'string' ? args.content : null;
   const mimeType = typeof args.mimeType === 'string' ? args.mimeType : '';
   if (content === null) return { ok: false, reason: 'content must be text.' };
-  // A plain name: no folders, no hidden file, no characters a file system refuses.
   // eslint-disable-next-line no-control-regex
   if (!raw || /[/\\:*?"<>|\u0000-\u001f]/.test(raw) || raw.startsWith('.') || raw.length > 120) {
     return { ok: false, reason: 'filename must be a plain file name, such as report.csv, without folders.' };

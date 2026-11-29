@@ -154,7 +154,6 @@ describe('toModelMessages', () => {
     expect(sent).toContain('files attached to this message');
     expect(sent).toContain('"file0"');
     expect(sent).toContain('"shot"');
-    // A message whose files were elided takes no place: after old.md, it does not push old.md out.
     const old = entry({ type: 'message', message: { role: 'user', parts: [list, text('elided.md')] } });
     const edit = entry({ type: 'context_edit', targetId: old.id, replacement: '[stub]' });
     const fewer = branch.map(e =>
@@ -164,7 +163,6 @@ describe('toModelMessages', () => {
     );
     const withElided = [fewer[0], old, edit, ...fewer.slice(1)];
     expect(JSON.stringify(toModelMessages(withElided, { vision: true }))).toContain('content of old.md');
-    // Without vision the images do not count, so the text file is sent.
     expect(JSON.stringify(toModelMessages(branch, { vision: false }))).toContain('content of old.md');
   });
 

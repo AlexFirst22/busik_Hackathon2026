@@ -4,7 +4,6 @@ import { HIDE_WAIT_MS, PageBorder } from '../border';
 import type { BorderState } from '../border';
 import { screenshotTab } from '../agent-session';
 
-/** Two conversations: a with tabs 1 and 2, b with tab 3. */
 function setup(options: { enabled?: boolean; hide?: () => Promise<void> } = {}) {
   const sent: Array<[number, BorderState, string?]> = [];
   const owner: Record<number, string> = { 1: 'a', 2: 'a', 3: 'b' };
@@ -97,7 +96,6 @@ describe('PageBorder', () => {
       order.push(`capture after ${sent.map(([t, s]) => `${t}:${s}`).join(',')}`);
       return 'image';
     });
-    // Showing it again is not waited for.
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(result).toBe('image');
     expect(order).toEqual(['capture after 1:hidden']);

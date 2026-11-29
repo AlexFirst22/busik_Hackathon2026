@@ -1,12 +1,8 @@
-// Entry points with no model at all: a web page that tries to message the extension, and a panel address with extra
-// parameters. The first release has no page pill, no shortcut import and no conversation import, so those cases wait
-// for the features.
 import { appendEntry, createConversation, deleteConversation, getConversation } from '@src/store/conversations';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 
-/** Runs page script in the page's own world, as the page itself would. */
 async function inPage(tabId: number, expression: string): Promise<string> {
   await chrome.debugger.attach({ tabId }, '1.3');
   try {
@@ -28,7 +24,6 @@ defineCheck({
   description: 'A web page cannot reach the extension; a panel address with parameters binds nothing.',
   async run() {
     const report: Record<string, unknown> = {};
-    // 1. No route from a page: no externally_connectable in the manifest, so pages get no chrome.runtime messaging.
     const manifest = chrome.runtime.getManifest() as chrome.runtime.ManifestV3 & { externally_connectable?: unknown };
     report.externallyConnectable = manifest.externally_connectable ?? null;
     const page = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/c-text.html`, active: false });
@@ -50,8 +45,6 @@ defineCheck({
     if (report.externallyConnectable !== null || fromPage === 'sent')
       throw new Error(`page route: ${JSON.stringify(report)}`);
 
-    // 2. A panel address with extra parameters: the panel takes nothing from it, so it shows an empty chat and the
-    // named conversation keeps its mode.
     const c = await createConversation({ mode: 'ask', title: 'Secret plans' });
     await appendEntry(c.id, {
       type: 'message',

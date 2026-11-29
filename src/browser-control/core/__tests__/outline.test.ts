@@ -143,7 +143,6 @@ describe('options and omissions (degrade loudly)', () => {
     expect(observe(load('frames-nested')).status).toBe('complete');
     const capture = load('frames-nested');
     const grandchild = capture.frames.find(f => f.depth === 2)!;
-    // Chrome leaves the iframe out of the accessibility tree, as it does inside an aria-hidden region.
     const iframe = capture.frames
       .find(f => f.depth === 1)!
       .nodes.find(n => n.backendDOMNodeId === grandchild.ownerBackendNodeId)!;

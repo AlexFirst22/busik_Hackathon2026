@@ -1,5 +1,3 @@
-// The worker's end of the panel protocol. Only the extension's own panel page may connect: there is no external
-// listener, and a port from anything else is closed at once.
 import { PANEL_PORT_NAME } from '@src/ui/protocol';
 import type { PanelCommand, PanelEvent } from '@src/ui/protocol';
 import type { PanelConnection, RunManager } from './run-manager';
@@ -36,9 +34,6 @@ export function listenForPanels(manager: RunManager): void {
           conversationId: connection.conversationId,
         });
       });
-    // Commands are handled in order, so a send that follows a subscribe sees its result. An answer to a card is not
-    // queued: a command can be waiting for that very card (sharing a tab another conversation holds), and the card
-    // it answers is already open.
     let queue = Promise.resolve();
     port.onMessage.addListener((command: PanelCommand) => {
       if (command.type === 'answer') {
@@ -50,7 +45,6 @@ export function listenForPanels(manager: RunManager): void {
   });
 }
 
-/** Every command goes to the run manager; the voice count, which only fed the usage counts, is dropped. */
 async function handle(manager: RunManager, connection: PanelConnection, command: PanelCommand): Promise<void> {
   if (command.type === 'voice-used') return;
   return manager.handle(connection, command);

@@ -1,4 +1,3 @@
-// Helpers for checks. Checks may use raw page script to set up a situation; the layer itself never does.
 import { sendRaw } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { call } from '../rpc';
@@ -10,7 +9,6 @@ export function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`Assertion failed: ${message}`);
 }
 
-/** Opens a tab, runs fn, and closes the tab (detaching first if fn attached). */
 export async function withTab<T>(url: string, fn: (tab: TabSummary) => Promise<T>): Promise<T> {
   const tab = await call<TabSummary>('tabs.open', { url });
   try {
@@ -21,7 +19,6 @@ export async function withTab<T>(url: string, fn: (tab: TabSummary) => Promise<T
   }
 }
 
-/** Resolves when the tab next reports status 'complete', or after the budget. */
 export function waitForLoad(tabId: number, budgetMs = 10_000): Promise<chrome.tabs.Tab> {
   return new Promise(resolve => {
     const timer = setTimeout(done, budgetMs);

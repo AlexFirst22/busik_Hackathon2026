@@ -1,6 +1,3 @@
-// The catalogue check: every catalogue has every English key, with the same placeholders, and no key English lacks. A
-// key left in English is reported unless it is on the list of strings that read the same in every language (commands,
-// product names, placeholders alone).
 import { describe, expect, it } from 'vitest';
 import en from '../locales/en.json';
 import zhCN from '../locales/zh_CN.json';
@@ -10,7 +7,6 @@ const SAME_IN_EVERY_LANGUAGE = new Set(['act.other', 'models.fix.ollama.linux'])
 const catalogues: Record<string, Record<string, string>> = { zh_CN: zhCN, zh_TW: zhTW };
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
-/** What a translator needs to know about a catalogue. */
 export function untranslated(catalogue: Record<string, string>): {
   missing: string[];
   extra: string[];

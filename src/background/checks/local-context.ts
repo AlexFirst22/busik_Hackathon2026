@@ -1,6 +1,3 @@
-// Context detection for a local server: an "Ollama" provider pointed at the fixture server, which answers `/api/ps`
-// with a 12,288-token context. A run detects it, stores it, and the profile is lowered from the 32k the user set; a
-// larger detected value would not raise it.
 import { providersStorage } from '@src/store/settings';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';

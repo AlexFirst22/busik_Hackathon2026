@@ -1,4 +1,3 @@
-// Fixture set A: structure and network.
 import type { SnapshotData } from '@src/browser-control';
 import { FIXTURE_CROSS_ORIGIN, FIXTURE_ORIGIN, FIXTURE_PORT } from '../fixtures-config';
 import { countOf, evaluate, readRequests, resetRequests, sleep, waitForLoad } from '../checks/helpers';
@@ -73,9 +72,7 @@ defineScenario({
     const data = snap.data as SnapshotData;
     const text = snap.page?.snapshot ?? '';
     const printed = [...text.matchAll(/\[(\w+)\]/g)].map(m => m[1]);
-    // With layout, the window leaves most rows out before the budget is reached; either notice states it.
     const cutNotice = data.notices.find(n => n.startsWith('… outline cut') || n.includes('below the window'));
-    // A ref that exists but was cut is rejected (REF_NOT_PRESENTED) until find shows it.
     const { controller } = await layer();
     const shown = new Set(printed);
     const cutRecord = controller.registry.live(tabId).find(r => !shown.has(r.ref) && r.print.role === 'link');
@@ -86,7 +83,6 @@ defineScenario({
     const after = (await ctx.call('read', { ref: cut })).ok;
     const pass =
       !!cutNotice &&
-      // The budget counts the outline; the header line (title, URL, viewport) comes on top.
       text.length - text.indexOf('\n') - 1 <= 30_000 &&
       data.refs === printed.length &&
       before === 'REF_NOT_PRESENTED' &&

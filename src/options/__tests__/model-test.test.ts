@@ -1,11 +1,8 @@
-// Storing a model's test on its entry: a whole test forgets the window and the output limit a run learnt, and reading
-// the API alone keeps them.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { providersStorage } from '@src/store/settings';
 import type { ProviderConfig } from '@src/store/settings';
 import { saveTest } from '../model-test';
 
-/** A chrome.storage.local as a plain map, read into the providers' cache. */
 async function fakeChrome(local: Record<string, unknown>) {
   vi.stubGlobal('chrome', {
     storage: {

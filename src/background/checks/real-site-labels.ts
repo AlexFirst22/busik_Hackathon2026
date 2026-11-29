@@ -1,4 +1,3 @@
-// Labelled screenshots of real sites, to check by eye that every visible clickable has a ref.
 import type { ScreenshotData, SnapshotData } from '@src/browser-control';
 import { layer } from '../layer';
 import { attach } from '../spike-session';

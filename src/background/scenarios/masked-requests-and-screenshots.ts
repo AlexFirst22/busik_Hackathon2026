@@ -1,5 +1,3 @@
-// Scenarios for the submitter's method, query values in request URLs, sensitive fields in screenshots and sensitive
-// listboxes. Each reproduces a reported case and checks it is closed.
 import type { AuditEntry, Result, ScreenshotData } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { evaluate, sleep } from '../checks/helpers';
@@ -90,7 +88,6 @@ defineScenario({
   },
 });
 
-/** How many colours the box (CSS pixels relative to the image, inset by 3 px) holds in the image. */
 export async function coloursIn(shot: ScreenshotData, box: { x: number; y: number; width: number; height: number }) {
   const bytes = Uint8Array.from(atob(shot.base64), c => c.charCodeAt(0));
   const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));

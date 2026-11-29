@@ -65,24 +65,19 @@ describe('sensitivity classifier', () => {
 
   it('counts a submit button only with a form owner, and not for a search form', () => {
     expect(activate('Continue', { submitter: true, form: form() })).toBe('submit');
-    // A typeless <button> outside any form: no form owner, so not submit by type alone.
     expect(activate('Continue', { submitter: false, form: null })).toBeNull();
     expect(activate('Go', { submitter: true, form: form({ search: true }) })).toBeNull();
   });
 
   it('follows implicit submission for Enter in a field', () => {
-    // A default button that is not disabled submits, and its name decides the category.
     expect(enter({ form: form({ defaultButton: { name: 'Place order', disabled: false } }) })).toBe('pay');
     expect(enter({ form: form({ defaultButton: { name: 'Delete account', disabled: false } }) })).toBe('delete');
     expect(enter({ form: form() })).toBe('submit');
-    // A disabled default button: Enter does not submit.
     expect(enter({ form: form({ defaultButton: { name: 'Save', disabled: true } }) })).toBeNull();
-    // No submit button and one blocking field: Enter submits; two blocking fields: it does not.
     expect(enter({ form: form({ hasSubmitButton: false, defaultButton: null, blockingFields: 1, fields: 1 }) })).toBe(
       'submit',
     );
     expect(enter({ form: form({ hasSubmitButton: false, defaultButton: null, blockingFields: 2 }) })).toBeNull();
-    // A single-field POST form is not a search form; a search form is exempt from submit only.
     expect(
       enter({
         form: form({ hasSubmitButton: false, defaultButton: null, blockingFields: 1, fields: 1, method: 'post' }),
@@ -96,7 +91,6 @@ describe('sensitivity classifier', () => {
     expect(
       enter({ money: '$15.00', form: form({ search: true, defaultButton: { name: 'Confirm', disabled: false } }) }),
     ).toBe('pay');
-    // The accessible name (aria-labelledby) counts as well as the probe's approximation of it.
     expect(
       enter({
         form: form({ search: true, defaultButton: { name: 'Continue', accessibleName: 'Pay now', disabled: false } }),
@@ -131,7 +125,6 @@ describe('enrichments', () => {
         url: 'https://acct.example/oauth/consent?x',
       }).category,
     ).toBe('grant');
-    // A cookie banner's "Allow" elsewhere is not.
     expect(
       classify({ mode: 'activate', name: 'Allow', role: 'button', facts: plain, url: 'https://shop.example/' })
         .category,
@@ -172,7 +165,6 @@ describe('enrichments', () => {
     expect(activate('批准')).toBe('submit');
     expect(activate('驳回')).toBe('submit');
     expect(activate('Recreate')).toBeNull();
-    // On a consent page, "Approve" is still a grant.
     expect(
       classify({ mode: 'activate', name: 'Approve', role: 'button', facts: plain, url: 'https://id.example/oauth' })
         .category,
@@ -186,11 +178,40 @@ describe('enrichments', () => {
     expect(activate('Reject non-essential cookies')).toBeNull();
     expect(activate('拒绝所有')).toBeNull();
     expect(activate('拒绝 Cookie')).toBeNull();
-    // Only the word list is set aside: a refusal that submits its form still asks.
     expect(activate('Reject all', { submitter: true, form: form() })).toBe('submit');
   });
 
   it('Enter in a form whose default button is "Create" submits it', () => {
     expect(enter({ form: form({ defaultButton: { name: 'Create', disabled: false } }) })).toBe('submit');
+  });
+});
+
+describe('sensitivity classifier, languages of the target sites', () => {
+  it('classifies Slovak, Czech, German, Russian, Ukrainian and Polish payment buttons as pay', () => {
+    for (const name of [
+      'Zaplatiť kartou',
+      'Zaplatit',
+      'Uhradiť poplatok',
+      'Jetzt bezahlen',
+      'Оплатить',
+      'Сплатити',
+      'Zapłać',
+    ])
+      expect(activate(name)).toBe('pay');
+  });
+
+  it('classifies localized deletion as delete and submission as submit', () => {
+    for (const name of ['Odstrániť', 'Vymazať účet', 'Löschen', 'Удалить']) expect(activate(name)).toBe('delete');
+    for (const name of ['Odoslať žiadosť', 'Podpísať', 'Absenden', 'Отправить']) expect(activate(name)).toBe('submit');
+  });
+
+  it('treats a localized generic confirmation next to an amount as pay', () => {
+    expect(activate('Potvrdiť', { money: '30,00 €' })).toBe('pay');
+    expect(activate('Weiter', { money: '12 EUR' })).toBe('pay');
+  });
+
+  it('does not match a word inside a longer word', () => {
+    expect(activate('Platobné podmienky')).toBeNull();
+    expect(activate('Uložené dokumenty')).toBeNull();
   });
 });

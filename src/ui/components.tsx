@@ -1,5 +1,3 @@
-// Small shared components for the panel and the settings page. Page and model strings are only ever rendered as
-// text nodes here, never as HTML.
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -60,7 +58,6 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <div className={`rounded-xl border border-nb-border bg-nb-bg p-4 shadow-soft ${className}`}>{children}</div>;
 }
 
-/** A boxed note, in the size and shape of the Auto notice in Settings: 14 px text and 12 px corners. */
 export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'error' | 'ok'; children: ReactNode }) {
   const tones = {
     info: 'border-nb-accent/20 bg-nb-surface',
@@ -71,7 +68,6 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | '
   return <div className={`rounded-xl border px-3 py-2 text-sm leading-relaxed ${tones[tone]}`}>{children}</div>;
 }
 
-/** An on/off switch. It carries its own `aria-label`, as the settings rows expect. */
 export function Switch({
   checked,
   onChange,
