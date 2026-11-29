@@ -1,5 +1,7 @@
 <div align="center">
-!(Designer.png)
+
+<img src="Designer.png" alt="Byrokrat logo" width="160">
+
 # Byrokrat
  
 **The bureaucrat in your browser.**
