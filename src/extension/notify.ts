@@ -44,6 +44,17 @@ async function show(id: string, message: string, tabId: number | undefined): Pro
     .catch(() => undefined);
 }
 
+/** The deadline radar's reminder: how many dates are due soon, in the extension's own words. */
+export async function notifyRadar(count: number): Promise<void> {
+  await show(
+    'radar',
+    count === 1
+      ? 'Migra Perun: a deadline is due within 3 days. Open Deadlines in the panel.'
+      : `Migra Perun: ${count} deadlines are due within 3 days. Open Deadlines in the panel.`,
+    undefined,
+  );
+}
+
 export function clearNotification(id: string): void {
   void chrome.notifications?.clear(id).catch(() => undefined);
 }

@@ -78,16 +78,38 @@ export function Welcome() {
   const value = answers[question.key] ?? '';
   const last = step === QUESTIONS.length - 1;
 
-  /** Saves what was answered, marks the welcome done, and opens the chat on this tab. */
-  const finish = () => {
-    // The panel opens inside the click: sidePanel.open needs the user's gesture, so it comes before any await.
+  /** The answers were confirmed and saved: the last step then offers Open the chat. */
+  const [saved, setSaved] = useState(false);
+  /** Open the chat was pressed: if the panel did not open, the page says how to open it. */
+  const [opened, setOpened] = useState(false);
+  const answer = (key: string, v: string) => {
+    setAnswers(a => ({ ...a, [key]: v }));
+    // A changed answer is confirmed again.
+    setSaved(false);
+  };
+
+  /** Confirm: saves what was answered and marks the welcome done. */
+  const confirm = () => {
+    void Promise.all([
+      saveToProfile(QUESTIONS.map(q => ({ key: q.key, label: PROFILE_LABELS[q.key], value: answers[q.key] ?? '' }))),
+      settingsStorage.set(s => ({ ...s, onboarded: true })),
+    ]).then(
+      () => setSaved(true),
+      error => console.error('[welcome] answers not saved', error),
+    );
+  };
+
+  /** Open the chat on this tab. Inside the click: sidePanel.open needs the user's gesture, so nothing is awaited first. */
+  const openChat = () => {
+    setOpened(true);
     const id = tabId.current;
-    if (id !== undefined) {
-      void chrome.sidePanel.setOptions({ tabId: id, path: PANEL_PATH, enabled: true });
-      chrome.sidePanel.open({ tabId: id }).catch(() => undefined);
+    if (id === undefined) return;
+    try {
+      void chrome.sidePanel.setOptions({ tabId: id, path: PANEL_PATH, enabled: true }).catch(() => undefined);
+      void chrome.sidePanel.open({ tabId: id }).catch(() => undefined);
+    } catch {
+      // Chrome refused at once: the page says how to open the panel.
     }
-    void saveToProfile(QUESTIONS.map(q => ({ key: q.key, label: PROFILE_LABELS[q.key], value: answers[q.key] ?? '' })));
-    void settingsStorage.set(s => ({ ...s, onboarded: true }));
   };
 
   return (
@@ -106,54 +128,76 @@ export function Welcome() {
         <main
           className="mp-rise relative z-10 w-full rounded-2xl border border-nb-border bg-nb-bg p-6 shadow-soft"
           style={{ animationDelay: '0.25s' }}>
-          <Progress step={step} />
-          <div key={step} className="mp-rise mt-5 flex flex-col gap-4">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-nb-positive text-sm font-semibold text-white ring-4 ring-nb-positive-faint">
-                {step + 1}
+          {saved ? (
+            // Confirmed: the questions are done, and the card holds only Open the chat.
+            <div className="mp-rise flex flex-col items-center gap-4 py-4 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-nb-positive text-white ring-4 ring-nb-positive-faint">
+                <Tick size={24} />
               </span>
-              <div className="flex flex-col gap-1">
-                <h2 className="text-xl font-semibold leading-tight tracking-tight text-nb-fg">{t(question.label)}</h2>
-                <p className="text-sm leading-relaxed text-nb-muted">{t(question.hint)}</p>
-              </div>
-            </div>
-            {question.kind === 'country' ? (
-              <CountryInput
-                id={question.key}
-                value={value}
-                onChange={v => setAnswers(a => ({ ...a, [question.key]: v }))}
-                onEnter={() => setStep(step + 1)}
-              />
-            ) : (
-              <AboutInput
-                value={value}
-                onChange={v => setAnswers(a => ({ ...a, [question.key]: v }))}
-                onSend={finish}
-              />
-            )}
-          </div>
-          <div className="mt-6 flex items-center justify-between gap-3">
-            {step > 0 ? (
-              <button type="button" className={secondary} onClick={() => setStep(step - 1)}>
-                {t('welcome.back')}
-              </button>
-            ) : (
-              <button type="button" className="text-sm text-nb-muted hover:text-nb-fg hover:underline" onClick={finish}>
-                {t('welcome.skip')}
-              </button>
-            )}
-            {last ? (
-              <button type="button" className={primary} onClick={finish}>
+              <p role="status" className="text-sm text-nb-muted">
+                {t(opened ? 'welcome.openHint' : 'welcome.saved')}
+              </p>
+              <button type="button" className={primary} onClick={openChat}>
                 {t('welcome.finish')}
                 <Arrow />
               </button>
-            ) : (
-              <button type="button" className={primary} onClick={() => setStep(step + 1)}>
-                {t('welcome.next')}
-                <Arrow />
-              </button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <>
+              <Progress step={step} />
+              <div key={step} className="mp-rise mt-5 flex flex-col gap-4">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-nb-positive text-sm font-semibold text-white ring-4 ring-nb-positive-faint">
+                    {step + 1}
+                  </span>
+                  <div className="flex flex-col gap-1">
+                    <h2 className="text-xl font-semibold leading-tight tracking-tight text-nb-fg">
+                      {t(question.label)}
+                    </h2>
+                    <p className="text-sm leading-relaxed text-nb-muted">{t(question.hint)}</p>
+                  </div>
+                </div>
+                {question.kind === 'country' ? (
+                  <CountryInput
+                    id={question.key}
+                    value={value}
+                    onChange={v => answer(question.key, v)}
+                    onEnter={() => setStep(step + 1)}
+                  />
+                ) : (
+                  <AboutInput value={value} onChange={v => answer(question.key, v)} onSend={confirm} />
+                )}
+              </div>
+              <div className="mt-6 flex items-center justify-between gap-3">
+                {step > 0 ? (
+                  <button type="button" className={secondary} onClick={() => setStep(step - 1)}>
+                    {t('welcome.back')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="text-sm text-nb-muted hover:text-nb-fg hover:underline"
+                    onClick={() => {
+                      confirm();
+                      openChat();
+                    }}>
+                    {t('welcome.skip')}
+                  </button>
+                )}
+                {last ? (
+                  <button type="button" className={primary} onClick={confirm}>
+                    {t('welcome.confirm')}
+                    <Tick />
+                  </button>
+                ) : (
+                  <button type="button" className={primary} onClick={() => setStep(step + 1)}>
+                    {t('welcome.next')}
+                    <Arrow />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </main>
         <p
           className="mp-rise max-w-md text-center text-xs leading-relaxed text-nb-muted"
@@ -299,10 +343,13 @@ function CountryInput({
   );
 }
 
-/** "About me", as a chat composer: Enter sends, Shift+Enter is a new line. */
+/**
+ * "About me": free text, which may stay empty. Enter is a new line; Ctrl+Enter (Cmd+Enter) confirms, as the button under
+ * the card does.
+ */
 function AboutInput({ value, onChange, onSend }: { value: string; onChange: (v: string) => void; onSend: () => void }) {
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-nb-border bg-nb-bg p-2 shadow-soft focus-within:border-nb-accent focus-within:ring-1 focus-within:ring-nb-accent">
+    <div className="flex flex-col gap-1 rounded-2xl border border-nb-border bg-nb-bg p-2 shadow-soft focus-within:border-nb-accent focus-within:ring-1 focus-within:ring-nb-accent">
       <textarea
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
@@ -314,31 +361,32 @@ function AboutInput({ value, onChange, onSend }: { value: string; onChange: (v: 
         maxLength={2000}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => {
-          if (e.key === 'Enter' && !e.shiftKey) {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             onSend();
           }
         }}
       />
-      <div className="flex items-center justify-between px-2 pb-0.5">
-        <span className="text-[11px] tabular-nums text-nb-muted">{value.length} / 2000</span>
-        <button
-          type="button"
-          aria-label={t('welcome.finish')}
-          title={t('welcome.finish')}
-          className="flex size-8 items-center justify-center rounded-full border border-nb-primary-border bg-nb-primary text-nb-on-primary transition-colors hover:bg-nb-primary-hover"
-          onClick={onSend}>
-          <Arrow up />
-        </button>
+      <div className="flex items-center justify-between px-2 pb-0.5 text-[11px] text-nb-muted">
+        <span>{t('welcome.optional')}</span>
+        <span className="tabular-nums">{value.length} / 2000</span>
       </div>
     </div>
   );
 }
 
-function Arrow({ up = false }: { up?: boolean }) {
+function Tick({ size = 16 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden fill="none" stroke="currentColor" strokeWidth={2.2}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Arrow() {
   return (
     <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden fill="none" stroke="currentColor" strokeWidth={2}>
-      <path d={up ? 'M12 19V5M5 12l7-7 7 7' : 'M5 12h14M13 5l7 7-7 7'} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 12h14M13 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

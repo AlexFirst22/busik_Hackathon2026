@@ -32,7 +32,9 @@ import { installTestHook } from './test-hook';
 import type { SavedShortcut } from '@src/store/shortcuts';
 import { useShortcuts } from '@src/ui/shortcuts';
 import { AutoNotice } from '@src/ui/auto-notice';
-import { HistoryIcon, LogoMark, NewChatIcon, SettingsIcon } from '@src/ui/icons';
+import { CalendarIcon, HistoryIcon, LogoMark, NewChatIcon, SettingsIcon, WalletIcon } from '@src/ui/icons';
+import { WalletDrawer } from './Wallet';
+import { RadarDrawer, urgentCount, useRadar } from './Radar';
 
 const NO_PROVIDERS: ProviderConfig[] = [];
 const NO_KEYS: Record<string, string> = {};
@@ -79,6 +81,10 @@ export function App() {
   const [draftMode, setDraftMode] = useState<PermissionMode | null>(null);
   const [draftPair, setDraftPair] = useState<LivePair | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [radarOpen, setRadarOpen] = useState(false);
+  const radar = useRadar();
+  const urgent = urgentCount(radar);
   const shortcuts = useShortcuts();
   const [autoNotice, setAutoNotice] = useState(false);
   /** A message held back because it looks like a card number. */
@@ -341,6 +347,25 @@ export function App() {
     sendMessage(s.text, active ? {} : { mode: s.mode, model: s.model, startUrl: s.startUrl, shortcut: true });
   };
 
+  /** "Do it now" on the radar: the item's task, in a new conversation in this tab. */
+  const runPrompt = (text: string) => {
+    if (!client || active || !model) return;
+    setRadarOpen(false);
+    setDraftMode(null);
+    setDraftPair(null);
+    startRun({
+      type: 'send',
+      tabId: client.tabId,
+      conversationId: null,
+      text,
+      attachments: [],
+      context: [],
+      mode,
+      model,
+      reasoning,
+    });
+  };
+
   const onLaunch = (item: LauncherItem) => {
     if (item.kind === 'shortcut') runShortcut(item.shortcut);
     else sendMessage(`/${item.command}`);
@@ -360,6 +385,21 @@ export function App() {
         {/* The title is for screen readers only; the header shows the mark and three buttons. */}
         <h1 className="sr-only">{conversation?.title || t('panel.newChat')}</h1>
         <span className="flex-1" />
+        <IconButton label={t('wallet.title')} onClick={() => setWalletOpen(true)}>
+          <WalletIcon />
+        </IconButton>
+        <span className="relative flex">
+          <IconButton label={t('radar.title')} onClick={() => setRadarOpen(true)}>
+            <CalendarIcon />
+          </IconButton>
+          {urgent ? (
+            <span
+              aria-label={t('radar.urgent', { count: urgent })}
+              className="pointer-events-none absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-nb-danger px-1 text-[10px] font-semibold leading-4 text-white">
+              {urgent}
+            </span>
+          ) : null}
+        </span>
         <IconButton label={t('panel.newChat')} onClick={() => newChat(confirmNewChat)}>
           <NewChatIcon />
         </IconButton>
@@ -420,6 +460,20 @@ export function App() {
           </div>
         </div>
       )}
+      <WalletDrawer
+        open={walletOpen}
+        onOpenChange={setWalletOpen}
+        providers={providers}
+        keys={apiKeys}
+        prefer={model}
+      />
+      <RadarDrawer
+        open={radarOpen}
+        onOpenChange={setRadarOpen}
+        items={radar}
+        onRun={runPrompt}
+        busy={active || !model}
+      />
       <HistoryDrawer
         open={historyOpen}
         onOpenChange={setHistoryOpen}

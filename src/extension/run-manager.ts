@@ -12,6 +12,8 @@ import type { PlanData } from '@src/agent/migrant';
 import { FIELD_KEY, profileStorage, saveToProfile } from '@src/store/profile';
 import { countryCode } from '@src/store/countries';
 import { rememberSite, siteLines, sitesStorage } from '@src/store/sites';
+import { walletLines, walletStorage } from '@src/store/wallet';
+import { addEvent } from '@src/store/radar';
 import { placeholder, SecretVault } from './secrets';
 import { findCode, senderOf } from './email-code';
 import {
@@ -748,6 +750,8 @@ export class RunManager {
       'nb.profile',
       'nb.perunSeeded',
       'nb.sites',
+      'nb.wallet',
+      'nb.events',
     ]);
   }
 
@@ -1010,6 +1014,7 @@ export class RunManager {
     if (call.toolName === 'plan_steps') return this.#planSteps(conversationId, call);
     if (call.toolName === 'request_fields') return this.#requestFields(conversationId, call, signal);
     if (call.toolName === 'email_code') return this.#emailCode(conversationId, call, signal);
+    if (call.toolName === 'add_event') return this.#addEvent(call);
     if (call.toolName !== 'save_file') return { text: `error: ${call.toolName} is not available.`, isError: true };
     const args = (call.input ?? {}) as Record<string, unknown>;
     const check = checkSave(args);
@@ -1110,6 +1115,30 @@ export class RunManager {
     await session.call('tabs', { action: 'close', tabId }).catch(() => undefined);
     await session.call('tabs', { action: 'select', tabId: home }).catch(() => undefined);
     console.info(`[tabs] moved a page-opened tab into the chat's tab ${home}`);
+  }
+
+  /** `add_event`: a date on the user's deadline radar, kept on this computer. */
+  async #addEvent(call: ToolCallRequest): Promise<{ text: string; isError: boolean }> {
+    const a = (call.input ?? {}) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+    const added = await addEvent({
+      title: str(a.title) ?? '',
+      date: str(a.date) ?? '',
+      time: str(a.time),
+      place: str(a.place),
+      note: str(a.note),
+      prompt: str(a.prompt),
+      source: 'agent',
+    });
+    if (!added)
+      return {
+        text: 'error INVALID_ARGUMENT (nothing added)\nadd_event needs a title and a date as YYYY-MM-DD.',
+        isError: true,
+      };
+    return {
+      text: `add_event · «${added.title}» on ${added.date}${added.time ? ` ${added.time}` : ''} is on the user's deadline radar. Say so in your summary.`,
+      isError: false,
+    };
   }
 
   /** Keeps the page where a run reached its goal, with the plan's goal and steps, under its country. */
@@ -1555,6 +1584,7 @@ export class RunManager {
               const sites = country ? (await sitesStorage.get())[country] : undefined;
               return {
                 ...(country && sites?.length ? { knownSites: { country, lines: siteLines(sites, country) } } : {}),
+                wallet: walletLines(await walletStorage.get()),
                 profileKeys: Object.keys(profile),
                 aboutUser: {
                   nativeCountry: profile.native_country?.value,

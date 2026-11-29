@@ -22,6 +22,33 @@ function Svg({ size = 16, className = '', children }: IconProps & { children: Re
   );
 }
 
+/** Documents: a wallet with a card in it. */
+export const WalletIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7a2 2 0 0 1 2-2h11a1 1 0 0 1 1 1v2" />
+    <path d="M4 7v11a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-3" />
+    <path d="M4 7a2 2 0 0 0 2 2h13a1 1 0 0 1 1 1v2" />
+    <path d="M20 12h-4a2 2 0 0 0 0 4h4z" />
+  </Svg>
+);
+
+/** Deadlines: a calendar page. */
+export const CalendarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
+  </Svg>
+);
+
+/** A photo or scan: a frame with a mountain. */
+export const ImageIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <circle cx="9" cy="9.5" r="1.5" />
+    <path d="M20 15l-4.5-4.5L6 20" />
+  </Svg>
+);
+
 /** New chat: a pen over an open square. */
 export const NewChatIcon = (p: IconProps) => (
   <Svg {...p}>

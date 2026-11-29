@@ -5,6 +5,7 @@ import { listenForPanels } from './panel-port';
 import { RunManager } from './run-manager';
 import { listenForSelections } from './selection';
 import { seedPerun } from './perun';
+import { checkRadar, RADAR_ALARM, startRadarAlarm } from './radar-alarm';
 import { DATA_REQUEST } from '@src/ui/protocol';
 
 export const runManager = new RunManager();
@@ -29,8 +30,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
   );
   return true;
 });
-// The watchdog alarm only wakes the worker; starting it is what restores an unfinished run.
-chrome.alarms?.onAlarm.addListener(() => undefined);
+// The watchdog alarm only wakes the worker; starting it is what restores an unfinished run. The radar's alarm looks for
+// deadlines due soon.
+chrome.alarms?.onAlarm.addListener(alarm => {
+  if (alarm.name === RADAR_ALARM) void checkRadar().catch(error => console.error('[radar] check failed', error));
+});
+startRadarAlarm();
 // PerunGate is the built-in provider: added once, before anything reads the providers.
 void seedPerun().catch(error => console.error('[perun] seed failed', error));
 void runManager.restore().catch(error => console.error('[runs] restore failed', error));

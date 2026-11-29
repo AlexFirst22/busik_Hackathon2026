@@ -47,6 +47,7 @@ const LABELS: Record<string, MessageKey> = {
   plan_steps: 'act.plan',
   request_fields: 'act.form',
   email_code: 'act.emailCode',
+  add_event: 'act.addEvent',
 };
 
 const ALLOWED: Record<string, MessageKey> = {

@@ -121,7 +121,25 @@ export const EMAIL_CODE_TOOL: AgentTool = {
   },
 };
 
-export const MIGRANT_TOOLS = [PLAN_TOOL, FIELDS_TOOL, EMAIL_CODE_TOOL];
+export const ADD_EVENT_TOOL: AgentTool = {
+  name: 'add_event',
+  source: 'agent',
+  group: 'working',
+  description: 'Add a date the user must keep to their deadlines.',
+  parameters: {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      date: { type: 'string', description: 'YYYY-MM-DD' },
+      time: { type: 'string', description: 'HH:MM' },
+      place: { type: 'string' },
+    },
+    required: ['title', 'date'],
+    additionalProperties: false,
+  },
+};
+
+export const MIGRANT_TOOLS = [PLAN_TOOL, FIELDS_TOOL, EMAIL_CODE_TOOL, ADD_EVENT_TOOL];
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
