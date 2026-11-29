@@ -1,5 +1,5 @@
 // The page border: while a run works, a soft glow around each page of its conversation tells the user where the agent
-// acts. The worker puts one small function into the top frame of those pages; it draws an element the layer does not
+// acts, with a pair of eyes at the top that look left and right. The worker puts one small function into the top frame of those pages; it draws an element the layer does not
 // see (on <html>, no pointer events, hidden from accessibility, its content in a closed shadow root). The border goes
 // away when the run stops working, fades out for the model's screenshots, and can be turned off in Settings.
 import { settingsStorage } from '@src/store/settings';
@@ -152,7 +152,15 @@ export function setBorder(state: BorderState): Promise<void> | void {
       .b { bottom: 0; mask-image: linear-gradient(to top, #000, transparent); }
       .l { left: 0; mask-image: linear-gradient(to right, #000, transparent); }
       .r { right: 0; mask-image: linear-gradient(to left, #000, transparent); }
-    </style><div class="glow"><div class="pulse"><div class="edge t"></div><div class="edge b"></div><div class="edge l"></div><div class="edge r"></div></div></div>`;
+      .eyes { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+      .eye { width: 44px; height: 52px; box-sizing: border-box; border: 3px solid #0f1f4d; border-radius: 50%;
+        background: #fff; box-shadow: 0 3px 10px rgb(0 0 0 / 0.25); display: flex; align-items: center;
+        justify-content: center; }
+      .pupil { width: 18px; height: 18px; border-radius: 50%; background: #0f1f4d;
+        animation: look 2.4s ease-in-out infinite; }
+      @keyframes look { 0%, 12%, 100% { transform: translateX(-9px); } 50%, 62% { transform: translateX(9px); } }
+      @media (prefers-reduced-motion: reduce) { .pupil { animation: none; } }
+    </style><div class="glow"><div class="pulse"><div class="edge t"></div><div class="edge b"></div><div class="edge l"></div><div class="edge r"></div></div><div class="eyes"><div class="eye"><div class="pupil"></div></div><div class="eye"><div class="pupil"></div></div></div></div>`;
     document.documentElement.appendChild(host);
     // A page kept in the back-forward cache keeps its DOM, and its timers wait: it must not keep a border.
     const onHide = () => remove();
