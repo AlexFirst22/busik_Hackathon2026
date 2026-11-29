@@ -28,6 +28,22 @@ async function revoke(url: string): Promise<void> {
   if (!held.size && (answer?.held ?? 0) === 0) await chrome.offscreen.closeDocument().catch(() => undefined);
 }
 
+/** A blob URL for bytes given as base64, made in the offscreen document. */
+async function bytesUrl(base64: string, mimeType: string): Promise<string> {
+  await ensureOffscreen();
+  const answer = (await chrome.runtime.sendMessage({
+    target: 'offscreen',
+    type: 'blob-url-base64',
+    base64,
+    mimeType,
+  })) as {
+    url: string;
+  };
+  held.add(answer.url);
+  setTimeout(() => void revoke(answer.url), 10 * 60_000);
+  return answer.url;
+}
+
 /** A blob URL for the content, made in the offscreen document. */
 export async function blobUrl(content: string, mimeType: string): Promise<string> {
   await ensureOffscreen();
@@ -49,7 +65,7 @@ export interface SavedFile {
 }
 
 /** Waits for a download to complete or be interrupted. */
-function follow(downloadId: number): Promise<{ state: 'complete' | 'interrupted'; error?: string }> {
+export function follow(downloadId: number): Promise<{ state: 'complete' | 'interrupted'; error?: string }> {
   return new Promise(resolve => {
     const done = (state: 'complete' | 'interrupted', error?: string) => {
       chrome.downloads.onChanged.removeListener(listener);
@@ -96,6 +112,47 @@ export function isNumberedCopy(saved: string, asked: string): boolean {
   const [stem, ext] = dot > 0 ? [asked.slice(0, dot), asked.slice(dot)] : [asked, ''];
   const middle = saved.slice(stem.length, saved.length - ext.length);
   return saved.startsWith(stem) && saved.endsWith(ext) && /^ \(\d+\)$/.test(middle);
+}
+
+/**
+ * Saves the file at an address in the Downloads folder, through Chrome's own request: the user's sign-in to the site
+ * goes with it. Never overwrites.
+ */
+export async function downloadUrl(url: string): Promise<SavedFile> {
+  const downloadId = await chrome.downloads.download({ url, conflictAction: 'uniquify' });
+  const end = await follow(downloadId);
+  const [item] = await chrome.downloads.search({ id: downloadId });
+  const name = item?.filename ? item.filename.split(/[/\\]/).pop()! : 'file';
+  // A server that gives a file once answers a second request with a page: that page is not the file.
+  if (end.state === 'complete' && /^text\/html/i.test(item?.mime ?? '')) {
+    await chrome.downloads.removeFile(downloadId).catch(() => undefined);
+    await chrome.downloads.erase({ id: downloadId }).catch(() => undefined);
+    return { downloadId, name, state: 'interrupted', error: 'the site answered with a page, not the file' };
+  }
+  return { downloadId, name, ...end };
+}
+
+/** Saves bytes a tab received as a file in the Downloads folder, under their name. Never overwrites. */
+export async function saveBytes(file: { filename: string; base64: string; mimeType: string }): Promise<SavedFile> {
+  const url = await bytesUrl(file.base64, file.mimeType);
+  naming.set(url, file.filename);
+  chrome.downloads.onDeterminingFilename.addListener(suggestName);
+  try {
+    const downloadId = await chrome.downloads.download({ url, filename: file.filename, conflictAction: 'uniquify' });
+    const end = await follow(downloadId);
+    const [item] = await chrome.downloads.search({ id: downloadId });
+    const name = item?.filename ? item.filename.split(/[/\\]/).pop()! : file.filename;
+    return { downloadId, name, ...end };
+  } finally {
+    stopNaming(url);
+    await revoke(url);
+  }
+}
+
+/** The name and size of a download, once it ended. */
+export async function downloadInfo(downloadId: number): Promise<{ name: string; bytes: number }> {
+  const [item] = await chrome.downloads.search({ id: downloadId });
+  return { name: item?.filename ? item.filename.split(/[/\\]/).pop()! : 'file', bytes: item?.fileSize ?? 0 };
 }
 
 /**

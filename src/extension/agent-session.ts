@@ -6,8 +6,17 @@ import type { LayerPort } from '@src/agent/ports';
 import type { PageBorder } from './border';
 import type { SecretVault } from './secrets';
 
-/** The extension's labels, defused wherever page text holds them. */
-export const AGENT_LABELS = ['[Migra Perun note', 'browser-state', 'agent-notes', 'custom-instructions'];
+/**
+ * The extension's labels, defused wherever page text holds them. The note's label under the old name stays, so a page
+ * cannot fake a note in the format of earlier conversations either.
+ */
+export const AGENT_LABELS = [
+  '[Byrokrat note',
+  '[Migra Perun note',
+  'browser-state',
+  'agent-notes',
+  'custom-instructions',
+];
 
 /** ask_user waits 15 minutes in agent sessions: a person may be in another window. */
 export const ASK_TIMEOUT_MS = 15 * 60_000;

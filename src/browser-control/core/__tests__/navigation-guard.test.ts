@@ -38,6 +38,7 @@ function fakeTab() {
         resourceType,
       }),
     commit: (url: string) => frameHandler!({ type: 'navigated', frameId: 'MAIN', url }),
+    respond: (paused: object) => handlers.get('Fetch.requestPaused')!(paused),
   };
 }
 
@@ -103,5 +104,83 @@ describe('NavigationGuard', () => {
     const [event] = guard.drain();
     expect(event.layer).toBe(4);
     expect(event.detail).toContain('was loaded although it is not allowed');
+  });
+});
+
+describe('NavigationGuard: files the tab receives', () => {
+  /** A tab whose Fetch answers a body for getResponseBody and records what was sent. */
+  function fileTab() {
+    const tab = fakeTab();
+    const send = tab.attachment.cdp.send.bind(tab.attachment.cdp);
+    tab.attachment.cdp.send = (async (s: string | undefined, method: string, params?: object) => {
+      await send(s, method, params);
+      if (method === 'Fetch.getResponseBody') return { body: 'JVBERi0xLjQ=', base64Encoded: true };
+      return {};
+    }) as typeof tab.attachment.cdp.send;
+    return tab;
+  }
+
+  it('turns on response interception for a session that keeps files, with layer 3 when lists are set', async () => {
+    const tab = fakeTab();
+    const guard = new NavigationGuard(tab.attachment, denyCross, () => true, { wanted: () => true, caught: () => {} });
+    await guard.sync();
+    expect(tab.sent.at(-1)).toEqual({
+      method: 'Fetch.enable',
+      params: {
+        patterns: [
+          { resourceType: 'Document', requestStage: 'Request' },
+          { resourceType: 'Document', requestStage: 'Response' },
+        ],
+      },
+    });
+    expect(guard.intercepting).toBe(true);
+  });
+
+  it('keeps a PDF the tab receives, with its name, and lets the response go on', async () => {
+    const tab = fileTab();
+    const files: unknown[] = [];
+    new NavigationGuard(tab.attachment, denyCross, () => false, { wanted: () => true, caught: f => files.push(f) });
+    // A response-stage pause of the PDF a report page frames.
+    {
+      const paused = {
+        requestId: 'r1',
+        request: { url: 'https://student.tuke.sk/student/report8204.PDF?t=1', method: 'GET' },
+        frameId: 'CHILD',
+        resourceType: 'Document',
+        responseStatusCode: 200,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/pdf' }],
+      };
+      tab.respond(paused);
+    }
+    await flush();
+    await flush();
+    expect(files).toEqual([
+      {
+        url: 'https://student.tuke.sk/student/report8204.PDF?t=1',
+        name: 'report8204.PDF',
+        mimeType: 'application/pdf',
+        base64: 'JVBERi0xLjQ=',
+        bytes: 9,
+        attachment: false,
+      },
+    ]);
+    expect(tab.sent.map(s => s.method)).toEqual(['Fetch.getResponseBody', 'Fetch.continueRequest']);
+  });
+
+  it('lets a page through without reading it', async () => {
+    const tab = fileTab();
+    const files: unknown[] = [];
+    new NavigationGuard(tab.attachment, denyCross, () => false, { wanted: () => true, caught: f => files.push(f) });
+    tab.respond({
+      requestId: 'r2',
+      request: { url: 'https://student.tuke.sk/student/report.htm', method: 'POST' },
+      frameId: 'MAIN',
+      resourceType: 'Document',
+      responseStatusCode: 200,
+      responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }],
+    });
+    await flush();
+    expect(files).toEqual([]);
+    expect(tab.sent.map(s => s.method)).toEqual(['Fetch.continueRequest']);
   });
 });

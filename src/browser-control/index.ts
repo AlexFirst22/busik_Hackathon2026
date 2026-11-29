@@ -16,6 +16,8 @@ export { ProbeClient } from './core/probe-client';
 export { cutText, defuse, quote, untrusted } from './core/text';
 export type { ContentSource, DefuseOptions } from './core/text';
 export { siteOf } from './core/site';
+export { fileName, isFileResponse } from './core/files';
+export type { CaughtFile } from './core/files';
 export { PROBE_SOURCE, PROBE_WORLD_NAME } from './probe';
 export type { ProbeState } from './probe';
 export { isUrlAllowed, isBlockedSite, siteKey } from './core/url-policy';

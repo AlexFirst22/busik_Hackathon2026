@@ -9,7 +9,7 @@ import {
   siteKey,
 } from '../url-policy';
 
-describe('isUrlAllowed (Migra Perun rules)', () => {
+describe('isUrlAllowed (Byrokrat rules)', () => {
   it('always blocks dangerous schemes and the Web Store, even with empty lists', () => {
     for (const url of [
       'chrome://settings',

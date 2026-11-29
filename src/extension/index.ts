@@ -6,9 +6,14 @@ import { RunManager } from './run-manager';
 import { listenForSelections } from './selection';
 import { seedPerun } from './perun';
 import { checkRadar, RADAR_ALARM, startRadarAlarm } from './radar-alarm';
+import { syncAbout } from '@src/agent/about-profile';
+import { PROFILE_KEY } from '@src/store/profile';
+import { livePair, resolveModel } from './models';
 import { DATA_REQUEST } from '@src/ui/protocol';
 
 export const runManager = new RunManager();
+runManager.listenForDownloads();
+runManager.listenForOpenedTabs();
 listenForPanels(runManager);
 listenForSelections(runManager);
 // The welcome page and the first shortcut on install. Unattended check builds are installed on every run, so they
@@ -36,6 +41,21 @@ chrome.alarms?.onAlarm.addListener(alarm => {
   if (alarm.name === RADAR_ALARM) void checkRadar().catch(error => console.error('[radar] check failed', error));
 });
 startRadarAlarm();
+
+/** Reads About me into the profile's fields with the default model, when it changed. */
+function readAboutMe(): void {
+  void syncAbout(async () => (await resolveModel(await livePair(null))).chat).catch(error =>
+    console.error('[about] not read', error),
+  );
+}
+// Whenever About me changes (the welcome page, Settings), and once at start in case it changed while the worker slept.
+chrome.storage?.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !(PROFILE_KEY in changes)) return;
+  const before = (changes[PROFILE_KEY].oldValue as Record<string, { value?: string }> | undefined)?.about_me?.value;
+  const after = (changes[PROFILE_KEY].newValue as Record<string, { value?: string }> | undefined)?.about_me?.value;
+  if (before !== after) readAboutMe();
+});
+readAboutMe();
 // PerunGate is the built-in provider: added once, before anything reads the providers.
 void seedPerun().catch(error => console.error('[perun] seed failed', error));
 void runManager.restore().catch(error => console.error('[runs] restore failed', error));

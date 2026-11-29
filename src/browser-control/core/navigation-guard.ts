@@ -1,4 +1,5 @@
-// Layers 3 and 4 of the navigation policy, per attached tab.
+// Layers 3 and 4 of the navigation policy, per attached tab; and, for a host that asks, the files the tab receives.
+// The guard owns the tab's Fetch domain: one set of patterns serves both.
 //  3. Block at the network: with a list configured, Fetch pauses every document request of the main frame at the
 //     request stage, redirect hops included; a disallowed one is failed with `Aborted` before it is sent, so the page
 //     stays (BlockedByClient would commit an error page).
@@ -6,6 +7,8 @@
 //     request) is replaced with about:blank and reported.
 import type { TabAttachment } from './ports';
 import { quote } from './text';
+import { fileName, isFileResponse } from './files';
+import type { CaughtFile } from './files';
 
 export const SAFE_URL = 'about:blank';
 
@@ -22,11 +25,18 @@ interface RequestPaused {
   request: { url: string; method: string };
   frameId: string;
   resourceType: string;
+  /** Set at the response stage. */
+  responseStatusCode?: number;
+  responseHeaders?: Array<{ name: string; value: string }>;
 }
+
+/** Files larger than this are let through without being kept. */
+const MAX_FILE = 50 * 1024 * 1024;
 
 export class NavigationGuard {
   #events: PolicyEvent[] = [];
-  #intercepting = false;
+  /** The patterns Fetch runs with now, as a key; empty when it is off. */
+  #patterns = '';
   #offs: Array<() => void> = [];
 
   constructor(
@@ -35,6 +45,8 @@ export class NavigationGuard {
     private readonly allowed: (url: string) => boolean,
     /** Whether layer 3 must run: a list is configured in a session that holds the tab. */
     private readonly listsConfigured: () => boolean,
+    /** Whether a session that holds the tab keeps the files it receives, and where they go. */
+    private readonly files?: { wanted: () => boolean; caught: (file: Omit<CaughtFile, 'tabId'>) => void },
   ) {
     const { cdp, topology } = attachment;
     this.#offs.push(
@@ -46,21 +58,23 @@ export class NavigationGuard {
   }
 
   get intercepting(): boolean {
-    return this.#intercepting;
+    return this.#patterns.includes('Request');
   }
 
-  /** Switches layer 3 on or off to match the policy. */
+  /**
+   * Switches Fetch to match: document requests paused before they are sent for layer 3, and document responses paused
+   * before the browser shows them when files are kept (a PDF a page frames, an attachment).
+   */
   async sync(): Promise<void> {
-    const want = this.listsConfigured();
-    if (want === this.#intercepting) return;
-    if (want) {
-      await this.attachment.cdp.send(undefined, 'Fetch.enable', {
-        patterns: [{ resourceType: 'Document', requestStage: 'Request' }],
-      });
-    } else {
-      await this.attachment.cdp.send(undefined, 'Fetch.disable').catch(() => undefined);
-    }
-    this.#intercepting = want;
+    const patterns = [
+      ...(this.listsConfigured() ? [{ resourceType: 'Document', requestStage: 'Request' }] : []),
+      ...(this.files?.wanted() ? [{ resourceType: 'Document', requestStage: 'Response' }] : []),
+    ];
+    const key = JSON.stringify(patterns);
+    if (key === (this.#patterns || '[]')) return;
+    if (patterns.length) await this.attachment.cdp.send(undefined, 'Fetch.enable', { patterns });
+    else await this.attachment.cdp.send(undefined, 'Fetch.disable').catch(() => undefined);
+    this.#patterns = patterns.length ? key : '';
   }
 
   /** Records an event found elsewhere (a tab the page opened), reported with the others. */
@@ -80,6 +94,7 @@ export class NavigationGuard {
   }
 
   async #onPaused(event: RequestPaused): Promise<void> {
+    if (event.responseStatusCode !== undefined) return this.#onResponse(event);
     const { cdp, topology } = this.attachment;
     const mainFrame = event.frameId === topology.mainFrameId();
     let allow = true;
@@ -102,6 +117,44 @@ export class NavigationGuard {
       }
     } catch {
       // The request went away (navigation replaced, tab closed); nothing to answer.
+    }
+  }
+
+  /** A document response: a file's bytes are kept, then the response goes on to the page unchanged. */
+  async #onResponse(event: RequestPaused): Promise<void> {
+    const { cdp } = this.attachment;
+    try {
+      const header = (name: string) => event.responseHeaders?.find(h => h.name.toLowerCase() === name)?.value ?? null;
+      const type = header('content-type');
+      const disposition = header('content-disposition');
+      const status = event.responseStatusCode ?? 0;
+      const size = Number(header('content-length') ?? 0);
+      if (
+        this.files?.wanted() &&
+        status >= 200 &&
+        status < 300 &&
+        size <= MAX_FILE &&
+        isFileResponse(type, disposition)
+      ) {
+        const body = await cdp.send<{ body: string; base64Encoded: boolean }>(undefined, 'Fetch.getResponseBody', {
+          requestId: event.requestId,
+        });
+        const base64 = body.base64Encoded
+          ? body.body
+          : btoa(String.fromCharCode(...new TextEncoder().encode(body.body)));
+        this.files.caught({
+          url: event.request.url,
+          name: fileName(disposition, event.request.url, type),
+          mimeType: (type ?? 'application/octet-stream').split(';')[0].trim(),
+          base64,
+          bytes: Math.floor((base64.length * 3) / 4),
+          attachment: !!disposition && /attachment/i.test(disposition),
+        });
+      }
+    } catch {
+      // The body could not be read (the request went away): the page gets the response all the same.
+    } finally {
+      await cdp.send(undefined, 'Fetch.continueRequest', { requestId: event.requestId }).catch(() => undefined);
     }
   }
 

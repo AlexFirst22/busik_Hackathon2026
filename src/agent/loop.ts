@@ -60,7 +60,7 @@ export function promisesMore(text: string): boolean {
 /** The notice when the model refused images. */
 export const IMAGES_DROPPED = 'This model did not take images; continuing without them.';
 /** The notice when the user pressed Stop. */
-export const STOPPED_BY_USER = 'Stopped · What should Migra Perun do instead?';
+export const STOPPED_BY_USER = 'Stopped · What should Byrokrat do instead?';
 /** The note the model reads after Stop, so the next run knows the last one was cut short. */
 export const STOPPED_NOTE =
   'the user stopped the run; the page may have changed. Follow their next message, and observe before acting.';
@@ -96,6 +96,8 @@ export interface LoopOptions {
   restore?: { debt: DebtEntry[]; guards: GuardState };
   /** Messages the user sent while the run worked, taken once each. */
   takeSteering?: () => string[];
+  /** Notes from the extension for the agent (a file the site gave was saved), delivered at the next turn. */
+  takeNotes?: () => string[];
   /** Makes a small thumbnail of a screenshot for the activity block; none when absent. */
   thumbnail?: (base64: string, mimeType: string) => Promise<string | undefined>;
   /**
@@ -1072,6 +1074,7 @@ export class AgentLoop {
       const entry = await this.writer.userMessage(text);
       this.options.emit({ type: 'message_end', entry: { kind: 'user', id: entry.id, text, at: entry.at } });
     }
+    for (const text of this.options.takeNotes?.() ?? []) await this.writer.appNote(text);
   }
 
   /** One model call; the reply is written when its stream ends, partial text kept on Stop. */

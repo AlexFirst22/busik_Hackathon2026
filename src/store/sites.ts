@@ -136,7 +136,7 @@ export function sitesMarkdown(country: string, list: SavedSite[]): string {
   const lines = [
     `# ${name}: sites that worked`,
     '',
-    `Saved by Migra Perun. ${list.length} site${list.length === 1 ? '' : 's'}.`,
+    `Saved by Byrokrat. ${list.length} site${list.length === 1 ? '' : 's'}.`,
     '',
   ];
   for (const s of list) {

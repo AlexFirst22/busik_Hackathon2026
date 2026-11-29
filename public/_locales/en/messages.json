@@ -1,17 +1,17 @@
 {
   "extName": {
-    "message": "Migra Perun"
+    "message": "Byrokrat"
   },
   "extDescription": {
     "message": "Helps migrants fill in documents, get insurance and find work on government services"
   },
   "actionTitle": {
-    "message": "Open Migra Perun"
+    "message": "Open Byrokrat"
   },
   "commandOpenPanel": {
-    "message": "Open the Migra Perun panel"
+    "message": "Open the Byrokrat panel"
   },
   "menuAskAboutSelection": {
-    "message": "Ask Migra Perun about this"
+    "message": "Ask Byrokrat about this"
   }
 }

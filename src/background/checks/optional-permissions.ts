@@ -112,7 +112,7 @@ defineCheck({
         'the Save card in Auto mode',
       );
       report.cardInAuto = card.includes('nb-check-optional.csv');
-      report.askFirstShown = card.includes('Chrome asks you first to let Migra Perun save files.');
+      report.askFirstShown = card.includes('Chrome asks you first to let Byrokrat save files.');
       await panel(id, 'click', { label: 'Save' });
       const refused = await until(
         async () => (await panel(id, 'read')).body,

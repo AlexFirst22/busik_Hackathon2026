@@ -49,7 +49,7 @@ describe('toModelMessages', () => {
         appOwned: { kind: 'notice' },
         message: {
           role: 'user',
-          parts: [{ type: 'text', text: '[Migra Perun note: the user acted on tab 12; observe before acting]' }],
+          parts: [{ type: 'text', text: '[Byrokrat note: the user acted on tab 12; observe before acting]' }],
         },
       }),
       entry({ type: 'message', message: { role: 'user', parts: [{ type: 'text', text: 'For two people' }] } }),
@@ -66,7 +66,7 @@ describe('toModelMessages', () => {
     expect(assistant[1].providerOptions).toEqual({ google: { thoughtSignature: 's' } });
     const last = messages[3].content as Array<{ text: string }>;
     expect(last.map(p => p.text)).toEqual([
-      '[Migra Perun note: the user acted on tab 12; observe before acting]',
+      '[Byrokrat note: the user acted on tab 12; observe before acting]',
       'For two people',
     ]);
   });
@@ -123,7 +123,7 @@ describe('toModelMessages', () => {
     });
     const list = {
       type: 'text' as const,
-      text: '[Migra Perun note: files attached to this message: ...]',
+      text: '[Byrokrat note: files attached to this message: ...]',
       attached: { kind: 'file' as const, label: 'all files' },
     };
     const files = [text('old.md'), ...Array.from({ length: MAX_FILES - 1 }, (_, i) => img(`file${i}`))];
@@ -281,7 +281,7 @@ describe('toDisplay', () => {
       entry({
         type: 'message',
         appOwned: { kind: 'notice' },
-        message: { role: 'user', parts: [{ type: 'text', text: '[Migra Perun note: x]' }] },
+        message: { role: 'user', parts: [{ type: 'text', text: '[Byrokrat note: x]' }] },
       }),
       entry({ type: 'ui', kind: 'notice', data: { text: 'Stopped', tone: 'warn' } }),
     ];
@@ -318,7 +318,7 @@ describe('tool results stay with their reply', () => {
       entry({
         type: 'message',
         appOwned: { kind: 'notice' },
-        message: { role: 'user', parts: [{ type: 'text', text: '[Migra Perun note: restarted]' }] },
+        message: { role: 'user', parts: [{ type: 'text', text: '[Byrokrat note: restarted]' }] },
       }),
       entry({
         type: 'message',

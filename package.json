@@ -2,7 +2,7 @@
   "name": "migra-perun",
   "version": "0.3.0",
   "private": true,
-  "description": "Migra Perun: a browser agent that helps migrants with documents, insurance and job search, on PerunGate (Hackathon TelIT)",
+  "description": "Byrokrat: a browser agent that helps migrants with documents, insurance and job search, on PerunGate (Hackathon TelIT)",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

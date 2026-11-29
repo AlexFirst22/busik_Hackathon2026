@@ -249,7 +249,7 @@ export function Logo({ height = 28, className = '' }: { height?: number; classNa
   return (
     <span className={`inline-flex items-center gap-2 font-semibold text-nb-fg ${className}`} style={{ height }}>
       <LogoMark size={height} />
-      <span style={{ fontSize: Math.round(height * 0.75) }}>Migra Perun</span>
+      <span style={{ fontSize: Math.round(height * 0.75) }}>Byrokrat</span>
     </span>
   );
 }

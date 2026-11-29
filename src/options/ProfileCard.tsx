@@ -35,6 +35,11 @@ export function ProfileCard() {
                     <Flag code={countryCode(v.value)} width={18} />
                   ) : null}
                   <span className="truncate">{v.value}</span>
+                  {v.source === 'about' ? (
+                    <span className="shrink-0 rounded-full bg-nb-surface px-2 py-px text-[10px] text-nb-muted">
+                      {t('form.fromAbout')}
+                    </span>
+                  ) : null}
                 </span>
                 <Button variant="secondary" onClick={() => void removeFromProfile(key)}>
                   {t('profile.delete')}

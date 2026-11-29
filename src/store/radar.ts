@@ -132,7 +132,7 @@ export function toIcs(event: Pick<RadarEvent, 'id' | 'title' | 'date' | 'time' |
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Migra Perun//Deadline radar//EN',
+    'PRODID:-//Byrokrat//Deadline radar//EN',
     'BEGIN:VEVENT',
     `UID:${event.id}@migra-perun`,
     `DTSTAMP:${stamp}`,

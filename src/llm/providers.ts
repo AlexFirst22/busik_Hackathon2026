@@ -218,7 +218,7 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       const openai = createOpenAI({
         apiKey: apiKey || kind,
         baseURL: openAICompatibleBaseUrl(kind, spec.baseUrl),
-        ...(kind === 'openrouter' ? { headers: { 'X-Title': 'Migra Perun' } } : {}),
+        ...(kind === 'openrouter' ? { headers: { 'X-Title': 'Byrokrat' } } : {}),
         // OpenRouter reports a request's cost in its usage when asked.
         fetch: accounting?.fetch ?? fetch,
       });

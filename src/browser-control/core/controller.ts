@@ -16,6 +16,7 @@ import type { Epoch } from './refs';
 import type { CaptureState } from './perception/capture';
 import type { Observation } from './perception/observe';
 import { NavigationGuard } from './navigation-guard';
+import type { CaughtFile } from './files';
 import { ProbeClient } from './probe-client';
 import { combinePolicies, EMPTY_POLICY, hasLists, isBlockedSite, normalizePolicy } from './url-policy';
 import type { UrlPolicy } from './url-policy';
@@ -78,6 +79,11 @@ export interface SessionConfig {
    * user's disk.
    */
   uploadSources?: Array<'paths' | 'attachments'>;
+  /**
+   * Keeps the files the session's tabs receive (a PDF a page shows, an attachment), with their bytes, as the browser
+   * gets them: set by the host. A tab a page opens is attached at once, so its file is not missed.
+   */
+  onFile?: (file: CaughtFile) => void;
 }
 
 export interface AuditEntry {
@@ -367,6 +373,12 @@ export class Controller {
             attachment,
             url => this.allowedFor(tabId)(url),
             () => this.#policiesFor(tabId).some(hasLists),
+            {
+              wanted: () => this.sessions().some(s => s.hasTab(tabId) && !!s.hooks.onFile),
+              caught: file => {
+                for (const s of this.sessions()) if (s.hasTab(tabId)) s.hooks.onFile?.({ ...file, tabId });
+              },
+            },
           );
           await state.guard.sync();
           return attachment;
@@ -464,10 +476,18 @@ export class Session {
   readonly config: Required<
     Omit<
       SessionConfig,
-      'capabilities' | 'urlPolicy' | 'confirm' | 'boundary' | 'handover' | 'decideWrite' | 'reveal' | 'onTabJoined'
+      | 'capabilities'
+      | 'urlPolicy'
+      | 'confirm'
+      | 'boundary'
+      | 'handover'
+      | 'decideWrite'
+      | 'reveal'
+      | 'onTabJoined'
+      | 'onFile'
     >
   >;
-  readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined'>;
+  readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined' | 'onFile'>;
   readonly decideWrite: SessionConfig['decideWrite'];
   /** Fixed when the session is made: a session never gains or loses its hand-over policy. */
   readonly handover: boolean;
@@ -492,7 +512,7 @@ export class Session {
   ) {
     this.handover = config.handover ?? false;
     this.decideWrite = config.decideWrite;
-    this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined };
+    this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined, onFile: config.onFile };
     this.capabilities = new Set(this.#allowed(config.capabilities ?? []));
     this.config = {
       observeDefault: config.observeDefault ?? 'none',

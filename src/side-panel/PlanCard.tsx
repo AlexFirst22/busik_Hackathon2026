@@ -73,10 +73,11 @@ function SecretInput({ id, value, onChange }: { id: string; value: string; onCha
 export function StepForm({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
   const fields = (Array.isArray(prompt.data.fields) ? prompt.data.fields : []) as Field[];
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(fields.map(f => [f.key, f.saved ?? ''])),
+    Object.fromEntries(fields.map(f => [f.key, f.saved ?? f.known ?? ''])),
   );
   const [problem, setProblem] = useState<string | null>(null);
   // New or changed answers are the ones to ask about; values offered from the profile and kept as they are need no ask.
+  // A value the agent knew from the user's own words is new to the profile, so keeping it is asked.
   // Passwords and codes are never kept, so they never ask.
   const fresh = fields.some(
     f => !isSecret(f) && (values[f.key] ?? '').trim() && (values[f.key] ?? '').trim() !== (f.saved ?? ''),
@@ -100,6 +101,7 @@ export function StepForm({ prompt, answer }: { prompt: OpenPrompt; answer: (a: u
         const value = values[f.key] ?? '';
         const set = (v: string) => setValues(prev => ({ ...prev, [f.key]: v }));
         const fromProfile = f.saved !== undefined && value === f.saved;
+        const fromUser = !fromProfile && f.known !== undefined && value === f.known;
         return (
           <div key={f.key} className="flex flex-col gap-1.5">
             <label htmlFor={id} className="flex items-center gap-1.5 text-xs font-medium text-nb-fg">
@@ -109,10 +111,20 @@ export function StepForm({ prompt, answer }: { prompt: OpenPrompt; answer: (a: u
                 <span className="rounded-full bg-nb-positive-faint px-2 py-px text-[10px] font-medium text-nb-positive-text dark:bg-nb-positive-soft">
                   {t('form.fromProfile')}
                 </span>
+              ) : fromUser ? (
+                <span className="rounded-full bg-nb-surface px-2 py-px text-[10px] font-medium text-nb-muted">
+                  {t('form.fromAbout')}
+                </span>
               ) : null}
             </label>
             {f.type === 'textarea' ? (
-              <textarea id={id} rows={3} className={input} value={value} onChange={e => set(e.target.value)} />
+              <textarea
+                id={id}
+                rows={Math.min(12, Math.max(3, Math.ceil(value.length / 60)))}
+                className={input}
+                value={value}
+                onChange={e => set(e.target.value)}
+              />
             ) : f.type === 'select' ? (
               <select id={id} className={input} value={value} onChange={e => set(e.target.value)}>
                 <option value="">—</option>

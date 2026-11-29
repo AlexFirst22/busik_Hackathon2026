@@ -380,28 +380,28 @@ export function App() {
       <header
         className={`flex items-center gap-1 border-b px-2 py-1.5 ${empty && state.loaded ? 'border-transparent' : 'border-nb-border/60'}`}>
         <span className="ml-1 flex shrink-0">
-          <LogoMark size={20} />
+          <LogoMark size={40} />
         </span>
         {/* The title is for screen readers only; the header shows the mark and three buttons. */}
         <h1 className="sr-only">{conversation?.title || t('panel.newChat')}</h1>
         <span className="flex-1" />
         <IconButton label={t('wallet.title')} onClick={() => setWalletOpen(true)}>
-          <WalletIcon />
+          <WalletIcon size={32} />
         </IconButton>
         <span className="relative flex">
           <IconButton label={t('radar.title')} onClick={() => setRadarOpen(true)}>
-            <CalendarIcon />
+            <CalendarIcon size={32} />
           </IconButton>
           {urgent ? (
             <span
               aria-label={t('radar.urgent', { count: urgent })}
-              className="pointer-events-none absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-nb-danger px-1 text-[10px] font-semibold leading-4 text-white">
+              className="pointer-events-none absolute -right-1 -top-1 flex min-w-6 items-center justify-center rounded-full bg-nb-danger px-1.5 text-xs font-semibold leading-6 text-white">
               {urgent}
             </span>
           ) : null}
         </span>
         <IconButton label={t('panel.newChat')} onClick={() => newChat(confirmNewChat)}>
-          <NewChatIcon />
+          <NewChatIcon size={32} />
         </IconButton>
         {/* Recent tasks opens once the conversation in this tab stops; other tabs' panels are free. */}
         <IconButton
@@ -409,10 +409,10 @@ export function App() {
           title={active ? t('history.busy') : undefined}
           disabled={active}
           onClick={() => setHistoryOpen(true)}>
-          <HistoryIcon />
+          <HistoryIcon size={32} />
         </IconButton>
         <IconButton label={t('panel.settings')} onClick={() => void chrome.runtime.openOptionsPage()}>
-          <SettingsIcon />
+          <SettingsIcon size={32} />
         </IconButton>
       </header>
       {confirmNewChat ? (
@@ -645,7 +645,7 @@ function IconButton({
       title={title ?? label}
       aria-label={label}
       disabled={disabled}
-      className="flex size-7 items-center justify-center rounded-lg text-nb-muted transition-colors hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-nb-muted"
+      className="flex size-14 items-center justify-center rounded-xl text-nb-muted transition-colors hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-nb-muted"
       onClick={onClick}>
       {children}
     </button>

@@ -22,7 +22,7 @@ async function exportSites(sites: SavedSites): Promise<number> {
     const url = `data:text/markdown;charset=utf-8,${encodeURIComponent(sitesMarkdown(country, list))}`;
     await chrome.downloads.download({
       url,
-      filename: `Migra Perun/${country.toLowerCase()}/sites.md`,
+      filename: `Byrokrat/${country.toLowerCase()}/sites.md`,
       conflictAction: 'overwrite',
       saveAs: false,
     });

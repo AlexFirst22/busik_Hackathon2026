@@ -1,4 +1,6 @@
-# Migra Perun
+<img src="public/logo.png" alt="" width="96" align="right">
+
+# Byrokrat
 
 An AI agent that works in your browser, in a side panel beside the page. It answers questions about pages and carries
 out tasks on them: clicking, typing, navigating and reading across the tabs of a conversation.

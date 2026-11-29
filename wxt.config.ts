@@ -41,8 +41,8 @@ export default defineConfig({
     minimum_chrome_version: '125',
     host_permissions: ['<all_urls>'],
     ...permissionLists(productPermissions ? 'product' : 'autorun'),
-    action: { default_icon: 'icon-32.png', default_title: '__MSG_actionTitle__' },
-    icons: { 128: 'icon-128.png' },
+    action: { default_icon: { 16: 'icon-16.png', 32: 'icon-32.png' }, default_title: '__MSG_actionTitle__' },
+    icons: { 16: 'icon-16.png', 48: 'icon-48.png', 128: 'icon-128.png' },
     commands: {
       'open-panel': { suggested_key: { default: 'Alt+Shift+N' }, description: '__MSG_commandOpenPanel__' },
     },

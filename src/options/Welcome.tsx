@@ -13,6 +13,8 @@ import type { MessageKey } from '@src/ui/i18n';
 import { applyTheme } from '@src/ui/theme';
 import { LogoMark } from '@src/ui/icons';
 import { COUNTRY_CODES, countryCode } from '@src/store/countries';
+import { aboutSyncStorage, textHash } from '@src/store/about-sync';
+import type { AboutSync } from '@src/store/about-sync';
 import { Flag } from '@src/ui/flag';
 
 const PANEL_PATH = 'sidepanel.html';
@@ -119,7 +121,7 @@ export function Welcome() {
         <header className="mp-rise flex flex-col items-center gap-3 text-center">
           <div className="flex items-center gap-2.5">
             <LogoMark size={34} />
-            <h1 className="text-[32px] font-semibold leading-none tracking-tight text-nb-fg">Migra Perun</h1>
+            <h1 className="text-[32px] font-semibold leading-none tracking-tight text-nb-fg">Byrokrat</h1>
           </div>
           <p className="max-w-md text-[15px] leading-relaxed text-nb-muted">{t('welcome.tagline')}</p>
         </header>
@@ -137,6 +139,7 @@ export function Welcome() {
               <p role="status" className="text-sm text-nb-muted">
                 {t(opened ? 'welcome.openHint' : 'welcome.saved')}
               </p>
+              <AboutRead profile={profile} />
               <button type="button" className={primary} onClick={openChat}>
                 {t('welcome.finish')}
                 <Arrow />
@@ -205,6 +208,42 @@ export function Welcome() {
           🔒 {t('welcome.privacy')}
         </p>
       </div>
+    </div>
+  );
+}
+
+const NO_SYNC: AboutSync = { hash: '', keys: [] };
+
+/**
+ * What the extension read from About me into the profile: while it reads, a spinner; then the fields, which forms and
+ * the agent use from now on. Nothing when About me is empty.
+ */
+function AboutRead({ profile }: { profile: Profile }) {
+  const sync = useStorage(aboutSyncStorage, NO_SYNC);
+  const text = profile.about_me?.value?.trim() ?? '';
+  if (!text) return null;
+  const read = sync.hash === textHash(text);
+  if (!read && !sync.error)
+    return (
+      <p className="flex items-center gap-2 text-sm text-nb-muted">
+        <span className="size-3.5 animate-spin rounded-full border-2 border-nb-border border-t-nb-positive" />
+        {t('welcome.reading')}
+      </p>
+    );
+  if (!read) return <p className="max-w-sm text-xs text-nb-warning-text">{t('welcome.readLater')}</p>;
+  const fields = sync.keys.filter(k => profile[k]);
+  if (!fields.length) return null;
+  return (
+    <div className="w-full max-w-sm rounded-xl border border-nb-border bg-nb-surface p-3 text-left">
+      <p className="mb-2 text-xs font-semibold text-nb-fg">{t('welcome.readTitle')}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+        {fields.map(k => (
+          <div key={k} className="contents">
+            <dt className="text-nb-muted">{profile[k].label}</dt>
+            <dd className="break-words text-nb-fg">{profile[k].value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

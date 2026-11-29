@@ -3,19 +3,23 @@
 import { AgentLoop, REASONING_DROPPED, STOPPED_BY_USER, STOPPED_NOTE } from '@src/agent/loop';
 import type { LoopEnd } from '@src/agent/loop';
 import type { HostPort } from '@src/agent/ports';
-import type { Session, UserStepDetails } from '@src/browser-control';
+import type { CaughtFile, Session, UserStepDetails } from '@src/browser-control';
 import { agentSystemPrompt } from '@src/agent/prompt';
 import { toolsForRun } from '@src/agent/tools';
 import { planDisplay, toDisplay } from '@src/agent/display';
 import { checkForm, checkPlan, finishPlan, planLine, SECRET_TYPES } from '@src/agent/migrant';
 import type { PlanData } from '@src/agent/migrant';
-import { FIELD_KEY, profileStorage, saveToProfile } from '@src/store/profile';
+import { FIELD_KEY, profileStorage, profileValue, saveToProfile } from '@src/store/profile';
 import { countryCode } from '@src/store/countries';
 import { rememberSite, siteLines, sitesStorage } from '@src/store/sites';
 import { walletLines, walletStorage } from '@src/store/wallet';
+import { syncAbout } from '@src/agent/about-profile';
 import { addEvent } from '@src/store/radar';
 import { placeholder, SecretVault } from './secrets';
-import { findCode, senderOf } from './email-code';
+import { codeChannel, findCode, senderOf } from './email-code';
+import { fileKey, savedNote, tabIsFile, unsavedNote } from './file-capture';
+import { armTab } from './file-catch';
+import type { Armed } from './file-catch';
 import {
   activeBranch,
   appendEntry,
@@ -60,7 +64,7 @@ import { Permissions } from './permissions';
 import { PromptBroker } from './prompt-broker';
 import { notifyFinished, notifyNeeds } from './notify';
 import { thumbnail } from './thumbnail';
-import { isNumberedCopy, saveText } from './downloads';
+import { downloadInfo, downloadUrl, follow, isNumberedCopy, saveBytes, saveText } from './downloads';
 import { checkSave } from '@src/agent/save-file';
 import { conversationMarkdown, exportName } from '@src/agent/export';
 import { isBlockedSite, quote, siteOf } from '@src/browser-control';
@@ -97,6 +101,18 @@ export class RunManager {
   #records = new Map<string, RunRecord>();
   /** Each conversation's plan of its latest run (`plan_steps`), to update in place and finish when the run succeeds. */
   #plans = new Map<string, PlanData>();
+  /** How many times Gmail was searched for a code in each conversation's current run (two at most). */
+  #emailTries = new Map<string, number>();
+  /** Notes for each conversation's agent, delivered at its next turn. */
+  #notes = new Map<string, string[]>();
+  /** The files each conversation already received, by address: the same file is not saved twice. */
+  #files = new Map<string, Set<string>>();
+  /** Tabs whose file was caught, and when: such a tab is a file, whatever its page says. */
+  #caughtTabs = new Map<number, number>();
+  /** Tabs a site opened during a task, watched for a file from the moment they were created. */
+  #armed = new Map<number, Armed>();
+  /** Downloads this extension started itself: not taken for the site's. */
+  #ownDownloads = new Set<number>();
   /** Each conversation's passwords and codes from its forms, in memory only (src/extension/secrets.ts). */
   #secrets = new Map<string, SecretVault>();
 
@@ -291,6 +307,8 @@ export class RunManager {
       // The chat's panel belongs to its tab, so the agent never brings another tab forward: its other tabs work in
       // the background, and the user keeps the chat in view.
       reveal: async () => false,
+      // The files the conversation's tabs receive, with their bytes: a file a server gives once is kept as it came.
+      onFile: file => void this.#caught(conversationId, file).catch(error => console.error('[files] not kept', error)),
       onTabJoined: (tabId, how) => {
         if (how === 'shared') return;
         void (async () => {
@@ -752,6 +770,7 @@ export class RunManager {
       'nb.sites',
       'nb.wallet',
       'nb.events',
+      'nb.aboutSync',
     ]);
   }
 
@@ -1109,13 +1128,195 @@ export class RunManager {
     const home = (await this.scope.tabsOf(conversationId))[0];
     if (!session || home === undefined || home === tabId) return;
     const url = await settledUrl(tabId);
-    if (!url || !/^https?:\/\//i.test(url)) return;
+    const armed = this.#armed.get(tabId);
+    this.#armed.delete(tabId);
+    if (!url || !/^https?:\/\//i.test(url)) return void (await armed?.stop());
+    // A file is saved and shown in the chat, not opened in the chat's tab over the site's page. Its bytes were caught
+    // as the tab received them (a PDF in a frame of a report page too): the tab only has to close.
+    await new Promise(resolve => setTimeout(resolve, 800));
+    if (this.#caughtTabs.has(tabId)) {
+      this.#caughtTabs.delete(tabId);
+      await armed?.stop();
+      await session.call('tabs', { action: 'close', tabId }).catch(() => undefined);
+      await session.call('tabs', { action: 'select', tabId: home }).catch(() => undefined);
+      return;
+    }
+    // Not caught: a frame that is a file is fetched again by its own address (not the report page's), which a
+    // session link allows; a one-time link does not, and that is said.
+    const fileFrame = (await armed?.frames())?.find(f => /^https?:/i.test(f.url) && !/^text\/html/i.test(f.mimeType));
+    await armed?.stop();
+    if (fileFrame) return this.#takeFile(conversationId, fileFrame.url, tabId);
+    if (await tabIsFile(tabId, url)) return this.#takeFile(conversationId, url, tabId);
     const moved = await session.call('navigate', { tabId: home, url }).catch(() => null);
     if (!moved?.ok) return;
     await session.call('tabs', { action: 'close', tabId }).catch(() => undefined);
     await session.call('tabs', { action: 'select', tabId: home }).catch(() => undefined);
     console.info(`[tabs] moved a page-opened tab into the chat's tab ${home}`);
   }
+
+  /** Whether Chrome lets this extension save files: the optional `downloads` permission. */
+  async #canDownload(): Promise<boolean> {
+    return (
+      !!globalThis.chrome?.downloads &&
+      (await chrome.permissions.contains({ permissions: ['downloads'] }).catch(() => false))
+    );
+  }
+
+  /**
+   * A file the site gave in a tab of its own: saved through Chrome's downloads (with the user's sign-in), its tab closed,
+   * shown in the chat, and a note for the agent. The same file twice in a run is not saved again. Without the
+   * permission to save files, the tab stays open in the background and the agent is told so.
+   */
+  async #takeFile(conversationId: string, url: string, tabId?: number): Promise<void> {
+    const session = this.#sessions.get(conversationId);
+    const seen = this.#files.get(conversationId) ?? new Set<string>();
+    this.#files.set(conversationId, seen);
+    const home = (await this.scope.tabsOf(conversationId))[0];
+    const closeTab = async () => {
+      if (tabId === undefined || tabId === home) return;
+      await session?.call('tabs', { action: 'close', tabId }).catch(() => undefined);
+      if (home !== undefined) await session?.call('tabs', { action: 'select', tabId: home }).catch(() => undefined);
+    };
+    const key = fileKey(url);
+    if (seen.has(key)) {
+      await closeTab();
+      this.#note(conversationId, savedNote(url.split(/[/?#]/).filter(Boolean).pop() ?? 'file'));
+      return;
+    }
+    if (!(await this.#canDownload())) {
+      this.#note(conversationId, unsavedNote(tabId ?? -1));
+      return;
+    }
+    seen.add(key);
+    const saved = await downloadUrl(url).catch((error: Error) => ({
+      state: 'interrupted' as const,
+      error: error.message,
+      name: '',
+      downloadId: -1,
+    }));
+    if (saved.downloadId >= 0) this.#ownDownloads.add(saved.downloadId);
+    if (saved.state !== 'complete') {
+      seen.delete(key);
+      this.#note(
+        conversationId,
+        `the site opened a file in tab ${tabId}, but saving it failed (${saved.error ?? 'interrupted'}). Do not click it again; tell the user the file is open in that tab.`,
+      );
+      return;
+    }
+    await closeTab();
+    await this.#showFile(conversationId, saved.downloadId);
+    console.info(`[files] saved a file the site opened in tab ${tabId}`);
+  }
+
+  /**
+   * A file a tab received, caught by the layer with its bytes: saved in Downloads under its name and shown in the chat,
+   * once per file. An attachment the browser downloads itself is shown when its download completes (siteDownload).
+   */
+  async #caught(conversationId: string, file: CaughtFile): Promise<void> {
+    this.#caughtTabs.set(file.tabId, Date.now());
+    const seen = this.#files.get(conversationId) ?? new Set<string>();
+    this.#files.set(conversationId, seen);
+    const key = fileKey(file.url);
+    if (seen.has(key)) {
+      this.#note(conversationId, savedNote(file.name));
+      return;
+    }
+    if (file.attachment) return;
+    if (!(await this.#canDownload())) {
+      this.#note(conversationId, unsavedNote(file.tabId));
+      return;
+    }
+    seen.add(key);
+    const saved = await saveBytes({ filename: file.name, base64: file.base64, mimeType: file.mimeType }).catch(
+      (error: Error) => ({ state: 'interrupted' as const, error: error.message, name: file.name, downloadId: -1 }),
+    );
+    if (saved.downloadId >= 0) this.#ownDownloads.add(saved.downloadId);
+    if (saved.state !== 'complete') {
+      seen.delete(key);
+      this.#note(
+        conversationId,
+        `the site gave the file «${file.name}», but saving it failed (${saved.error ?? 'interrupted'}). Do not open it again; tell the user it is open in tab ${file.tabId}.`,
+      );
+      return;
+    }
+    await this.#showFile(conversationId, saved.downloadId);
+    console.info(`[files] kept ${file.name} (${file.bytes} bytes) from tab ${file.tabId}`);
+  }
+
+  /** A saved file in the chat, with Open and Show in folder, and the agent's note. */
+  async #showFile(conversationId: string, downloadId: number): Promise<void> {
+    const { name, bytes } = await downloadInfo(downloadId);
+    const entry = await appendEntry(conversationId, {
+      type: 'ui',
+      kind: 'download',
+      data: { name, downloadId, bytes },
+    });
+    this.emit(conversationId, {
+      type: 'message_end',
+      entry: { kind: 'download', id: entry.id, name, downloadId, bytes, at: entry.at },
+    });
+    this.#note(conversationId, savedNote(name));
+  }
+
+  #note(conversationId: string, text: string): void {
+    const list = this.#notes.get(conversationId) ?? [];
+    list.push(text);
+    this.#notes.set(conversationId, list);
+  }
+
+  /**
+   * A download the site started itself, in any tab, while exactly one task runs: it belongs to that task. Once it
+   * completes it is shown in the chat and the agent is told, so it does not click again.
+   */
+  async #siteDownload(item: chrome.downloads.DownloadItem): Promise<void> {
+    if (item.byExtensionId === chrome.runtime.id || this.#ownDownloads.has(item.id)) return;
+    const running = [...this.#runs.keys()];
+    if (running.length !== 1) return;
+    const [conversationId] = running;
+    const seen = this.#files.get(conversationId) ?? new Set<string>();
+    this.#files.set(conversationId, seen);
+    const key = fileKey(item.finalUrl || item.url);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const end = await follow(item.id);
+    if (end.state === 'complete') await this.#showFile(conversationId, item.id);
+    else seen.delete(key);
+  }
+
+  /**
+   * A tab a page opens during a task is watched for a file from the moment it is created, before its first request:
+   * the file is then kept as the server sent it, even when the server gives it only once.
+   */
+  listenForOpenedTabs(): void {
+    chrome.webNavigation?.onCreatedNavigationTarget.addListener(details => {
+      const conversationId = [...this.#sessions.entries()].find(
+        ([id, s]) => this.#runs.has(id) && s.hasTab(details.sourceTabId),
+      )?.[0];
+      if (!conversationId) return;
+      void armTab(
+        details.tabId,
+        file =>
+          void this.#caught(conversationId, { ...file, tabId: details.tabId }).catch(error =>
+            console.error('[files] not kept', error),
+          ),
+      ).then(armed => {
+        if (armed) this.#armed.set(details.tabId, armed);
+      });
+    });
+  }
+
+  /** Listens for the site's own downloads, once Chrome lets the extension see them. */
+  listenForDownloads(): void {
+    const listen = () => {
+      if (!globalThis.chrome?.downloads || chrome.downloads.onCreated.hasListener(this.#onDownload)) return;
+      chrome.downloads.onCreated.addListener(this.#onDownload);
+    };
+    listen();
+    chrome.permissions?.onAdded.addListener(listen);
+  }
+
+  #onDownload = (item: chrome.downloads.DownloadItem) =>
+    void this.#siteDownload(item).catch(error => console.error('[files] not followed', error));
 
   /** `add_event`: a date on the user's deadline radar, kept on this computer. */
   async #addEvent(call: ToolCallRequest): Promise<{ text: string; isError: boolean }> {
@@ -1213,11 +1414,12 @@ export class RunManager {
         step: form.step,
         title: form.title,
         planId: plan?.planId,
-        // Secrets are never offered from the profile: it holds none.
-        fields: form.fields.map(f => ({
-          ...f,
-          ...(profile[f.key] && !SECRET_TYPES.includes(f.type) ? { saved: profile[f.key].value } : {}),
-        })),
+        // Secrets are never offered from the profile: it holds none. A saved value comes first; else what the agent
+        // knows from the user's own words.
+        fields: form.fields.map(f => {
+          const saved = SECRET_TYPES.includes(f.type) ? undefined : profileValue(profile, f.key);
+          return { ...f, ...(saved ? { saved } : {}) };
+        }),
       },
       signal,
     );
@@ -1239,7 +1441,7 @@ export class RunManager {
         typeof answer.values?.[f.key] === 'string'
           ? (SECRET_TYPES.includes(f.type) ? String(answer.values[f.key]) : String(answer.values[f.key]).trim()).slice(
               0,
-              1000,
+              f.type === 'textarea' ? 5000 : 1000,
             )
           : '',
     }));
@@ -1251,7 +1453,7 @@ export class RunManager {
     const lines = values.map(v =>
       v.secret
         ? `- ${v.key} (${quote(v.label, 80)}): ${v.value ? `hidden; put ${placeholder(v.key)} as the value of set into the page's ${v.key} field` : 'left empty'}`
-        : `- ${v.key} (${quote(v.label, 80)}): ${v.value ? quote(v.value, 300) : 'left empty'}`,
+        : `- ${v.key} (${quote(v.label, 80)}): ${!v.value ? 'left empty' : v.kind === 'textarea' ? JSON.stringify(v.value) : quote(v.value, 300)}`,
     );
     return {
       text: [
@@ -1294,6 +1496,44 @@ export class RunManager {
     }
     const vault = this.#vault(conversationId);
     const layer = (tool: string, a: Record<string, unknown>) => session.call(tool, a, { signal });
+    const byPhone =
+      'Ask the user for it with request_fields: one field of type code, labelled as the page names it. Never guess a code.';
+    // Twice per task at most: after that the user types the code.
+    const tries = this.#emailTries.get(conversationId) ?? 0;
+    if (tries >= 2) {
+      return {
+        text: `error LIMIT\nemail_code · Gmail was searched twice in this task already. ${byPhone}`,
+        isError: true,
+      };
+    }
+    // Where the page says the code went: a code sent by SMS is not in the mailbox.
+    const page =
+      back == null ? null : await layer('read', { tabId: back, format: 'text', maxChars: 20_000 }).catch(() => null);
+    if (page?.ok && codeChannel(page.text) === 'sms') {
+      return {
+        text: `error WRONG_CHANNEL\nemail_code · not searched: the page says the code was sent by SMS to the user's phone, not by e-mail. ${byPhone}`,
+        isError: true,
+      };
+    }
+    // The user says whether to look in their mailbox: every time, in every mode.
+    const allowed = await this.broker.open<'yes' | 'sms' | 'no'>(
+      conversationId,
+      'confirm',
+      { variant: 'email-code', title: from, from },
+      signal,
+    );
+    if (allowed === 'sms') {
+      return { text: `email_code · the user says the code came by SMS, not by e-mail. ${byPhone}`, isError: true };
+    }
+    if (allowed !== 'yes') {
+      return {
+        text: `error USER_DECLINED\nemail_code · the user did not want Gmail searched. ${byPhone}`,
+        isError: true,
+      };
+    }
+    this.#emailTries.set(conversationId, tries + 1);
+    // Mail from a little before the request on: an older code is from an earlier attempt.
+    const since = Date.now() - 3 * 60_000;
     const opened = await layer('tabs', { action: 'open', url: 'https://mail.google.com/mail/u/0/' });
     const gmailTab = (opened.data as { opened?: number } | undefined)?.opened;
     if (!opened.ok || gmailTab === undefined) {
@@ -1323,8 +1563,7 @@ export class RunManager {
         signal,
       },
       gmailTab,
-      from,
-      code => vault.seen(code),
+      { from, since, skip: code => vault.seen(code) },
     ).catch((error: unknown) => ({ ok: false as const, reason: 'failed' as const, detail: String(error) }));
     // A signed-out Gmail stays open for the user to sign in; otherwise the tab closes and the work tab comes back.
     const leave = outcome.ok || outcome.reason !== 'signed-out';
@@ -1342,7 +1581,7 @@ export class RunManager {
     }
     const why: Record<string, string> = {
       'signed-out': `The user is not signed in to Gmail; its sign-in page is open in tab ${gmailTab}. Ask the user with ask_user, kind "takeover", to sign in to Gmail there and press Done, then call email_code again.`,
-      'not-found': `No message with a code from ${from} came in the last minutes. Check that the site sent the code (or press its "send again"), then call email_code again; if the mail comes from another sender, give it as from.`,
+      'not-found': `No message with a code from ${from} or naming it came since the code was asked for. If the page offers "send again", press it and call email_code once more; otherwise ${byPhone}`,
       cancelled: 'The run was stopped.',
       failed: `Reading Gmail failed: ${'detail' in outcome ? (outcome.detail ?? '') : ''}`,
     };
@@ -1560,10 +1799,16 @@ export class RunManager {
         updatedAt: now,
       };
       this.#records.set(conversationId, record);
+      this.#emailTries.delete(conversationId);
       await this.#setStatus(record, 'running');
       let end: LoopEnd | undefined;
       try {
         const model = await resolveModel(await starting);
+        // About me is read into the profile's fields before the task starts, if it changed (at most 30 s).
+        await Promise.race([
+          syncAbout(async () => model.chat),
+          new Promise(resolve => setTimeout(resolve, 30_000)),
+        ]).catch(error => console.error('[about] not read', error));
         const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
         this.#modes.set(conversationId, conversation.mode);
         const session = await this.#openSession(conversationId);
@@ -1605,6 +1850,7 @@ export class RunManager {
           agentTool: (call, signal) => this.#agentTool(conversationId, call, signal),
           requireEvidence: true,
           restore: restore ? { debt: restore.debt as DebtEntry[], guards: restore.guards } : undefined,
+          takeNotes: () => this.#notes.get(conversationId)?.splice(0) ?? [],
           takeSteering: () => {
             const queue = this.#queues.get(conversationId)?.splice(0) ?? [];
             if (queue.length) this.#emitQueue(conversationId);

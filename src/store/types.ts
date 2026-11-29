@@ -272,6 +272,8 @@ export interface FormField {
   required: boolean;
   options?: string[];
   hint?: string;
+  /** A value the agent already knows from the user (About me, their messages): offered in the form for them to check. */
+  known?: string;
 }
 
 /** The reason of a run paused because the model replied without acting, after being told to go on; Continue resumes it. */

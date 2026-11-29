@@ -236,6 +236,25 @@ function InputCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
 }
 
 function ConfirmCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
+  // Looking for a verification code in the user's Gmail: asked every time, with "it came by SMS" as an answer.
+  if (prompt.data.variant === 'email-code')
+    return (
+      <Frame title={t('card.emailCode.title')} tone="agent">
+        <Line>{t('card.emailCode.line', { from: plain(prompt.data.from) })}</Line>
+        <Line muted>{t('card.emailCode.how')}</Line>
+        <Buttons>
+          <button type="button" className={primary} onClick={() => answer('yes')}>
+            {t('card.emailCode.search')}
+          </button>
+          <button type="button" className={secondary} onClick={() => answer('sms')}>
+            {t('card.emailCode.sms')}
+          </button>
+          <button type="button" className={secondary} onClick={() => answer('no')}>
+            {t('common.cancel')}
+          </button>
+        </Buttons>
+      </Frame>
+    );
   return (
     <Frame title={t('card.confirm.moveTab')} tone="agent">
       <Line muted>{plain(prompt.data.title)}</Line>

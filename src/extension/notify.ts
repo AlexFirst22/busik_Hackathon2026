@@ -8,12 +8,12 @@ import type { OpenPrompt } from '@src/ui/protocol';
 const tabOfNotification = new Map<string, number>();
 
 const NEEDS: Record<string, (site: string) => string> = {
-  'write-card': site => `Migra Perun asks before it changes something on ${site}.`,
-  handover: site => `Migra Perun needs you: a step on ${site} is yours to do.`,
-  'ask-takeover': site => `Migra Perun needs you to do a step on ${site}.`,
-  'ask-input': () => 'Migra Perun has a question for you.',
-  'save-file': () => 'Migra Perun asks before it saves a file.',
-  confirm: () => 'Migra Perun has a question for you.',
+  'write-card': site => `Byrokrat asks before it changes something on ${site}.`,
+  handover: site => `Byrokrat needs you: a step on ${site} is yours to do.`,
+  'ask-takeover': site => `Byrokrat needs you to do a step on ${site}.`,
+  'ask-input': () => 'Byrokrat has a question for you.',
+  'save-file': () => 'Byrokrat asks before it saves a file.',
+  confirm: () => 'Byrokrat has a question for you.',
 };
 
 async function siteOfTab(tabId: number | undefined): Promise<string> {
@@ -31,7 +31,7 @@ export async function notifyNeeds(prompt: OpenPrompt, fallbackTab: number | unde
 export async function notifyFinished(conversationId: string, ok: boolean, tabId: number | undefined): Promise<void> {
   await show(
     `done-${conversationId}`,
-    ok ? 'Migra Perun finished the task.' : 'Migra Perun stopped before finishing.',
+    ok ? 'Byrokrat finished the task.' : 'Byrokrat stopped before finishing.',
     tabId,
   );
 }
@@ -40,7 +40,7 @@ async function show(id: string, message: string, tabId: number | undefined): Pro
   if (!globalThis.chrome?.notifications) return;
   if (tabId !== undefined) tabOfNotification.set(id, tabId);
   await chrome.notifications
-    .create(id, { type: 'basic', iconUrl: chrome.runtime.getURL('/icon-128.png'), title: 'Migra Perun', message })
+    .create(id, { type: 'basic', iconUrl: chrome.runtime.getURL('/icon-128.png'), title: 'Byrokrat', message })
     .catch(() => undefined);
 }
 
@@ -49,8 +49,8 @@ export async function notifyRadar(count: number): Promise<void> {
   await show(
     'radar',
     count === 1
-      ? 'Migra Perun: a deadline is due within 3 days. Open Deadlines in the panel.'
-      : `Migra Perun: ${count} deadlines are due within 3 days. Open Deadlines in the panel.`,
+      ? 'Byrokrat: a deadline is due within 3 days. Open Deadlines in the panel.'
+      : `Byrokrat: ${count} deadlines are due within 3 days. Open Deadlines in the panel.`,
     undefined,
   );
 }

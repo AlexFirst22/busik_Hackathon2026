@@ -91,6 +91,7 @@ export const FIELDS_TOOL: AgentTool = {
             required: { type: 'boolean' },
             options: { type: 'array', items: { type: 'string' }, description: 'Choices of a select' },
             hint: { type: 'string', description: 'Optional example' },
+            value: { type: 'string', description: 'Known from About the user' },
           },
           required: ['key', 'label'],
           additionalProperties: false,
@@ -107,7 +108,7 @@ export const EMAIL_CODE_TOOL: AgentTool = {
   source: 'agent',
   group: 'working',
   description:
-    "Take the verification code the site sent to the user's e-mail from their Gmail, and come back to this tab. Gives a placeholder for the code's field.",
+    "Only when the page says the code went to the user's e-mail (not SMS): with the user's yes, take it from their Gmail. Gives a placeholder for the code's field.",
   parameters: {
     type: 'object',
     properties: {
@@ -142,6 +143,18 @@ export const ADD_EVENT_TOOL: AgentTool = {
 export const MIGRANT_TOOLS = [PLAN_TOOL, FIELDS_TOOL, EMAIL_CODE_TOOL, ADD_EVENT_TOOL];
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** A text of several paragraphs: spaces within a line made single, at most one empty line between paragraphs. */
+const paragraphs = (v: unknown, max: number) =>
+  typeof v === 'string'
+    ? v
+        .replace(/\r\n?/g, '\n')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/ *\n */g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+        .slice(0, max)
+    : '';
 
 /** Checks a `plan_steps` call; at most one step is active (the first one named so). */
 export function checkPlan(
@@ -205,6 +218,13 @@ export function checkForm(
           .slice(0, 30)
       : [];
     const hint = text(raw.hint, 160);
+    // A known value is offered for the user to check; never for a password or a code.
+    // A textarea's draft is a whole text (a project's description), paragraphs kept; other values are short.
+    const known = SECRET_TYPES.includes(type)
+      ? ''
+      : type === 'textarea'
+        ? paragraphs(raw.value, 5000)
+        : text(raw.value, 300);
     fields.push({
       key,
       label,
@@ -212,6 +232,7 @@ export function checkForm(
       required: SECRET_TYPES.includes(type) || raw.required !== false,
       ...(type === 'select' && options.length ? { options } : {}),
       ...(hint ? { hint } : {}),
+      ...(known ? { known } : {}),
     });
   }
   return { ok: true, form: { step, title, fields } };
