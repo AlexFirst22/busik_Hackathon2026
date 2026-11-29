@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Button, Notice } from '@src/ui/components';
 import { SettingsCard } from './SettingsCard';
 import { ProfileCard } from './ProfileCard';
+import { SitesCard } from './SitesCard';
 import { t } from '@src/ui/i18n';
 import { DATA_REQUEST } from '@src/ui/protocol';
 
@@ -30,6 +31,7 @@ export function DataSection() {
       />
       <SettingsCard title={t('data.conversations')} description={t('data.conversationsHint')} />
       <ProfileCard />
+      <SitesCard />
       <SettingsCard title={t('data.everything')} description={t('data.everythingHint')} className="flex flex-col gap-2">
         {deleted ? <Notice tone="ok">{t('data.deleted')}</Notice> : null}
         {confirming ? (

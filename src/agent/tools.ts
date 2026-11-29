@@ -91,6 +91,11 @@ export const DONE_TOOL: AgentTool = {
     properties: {
       outcome: { type: 'string', enum: ['success', 'partial', 'failed'] },
       summary: { type: 'string', description: 'The answer for the user, in Markdown' },
+      evidence: {
+        type: 'string',
+        description:
+          'For success after work on pages: text copied word for word from the page that shows the goal is reached (a confirmation, the dates found, a booking number)',
+      },
     },
     required: ['outcome', 'summary'],
     additionalProperties: false,
@@ -156,3 +161,28 @@ export const PAGE_ACTIONS = new Set([
   'handle_dialog',
   'upload',
 ]);
+
+/**
+ * Values the model types, as the page takes them: text. Models write a day or a year as a number (`17`, `1990`), and
+ * the layer takes only text for a field, so one number would refuse a whole `fill_form` and nothing would be filled.
+ * Numbers in `set`'s value, `type`'s text and each `fill_form` field's value become their text.
+ */
+export function textValues(tool: string, args: Record<string, unknown>): Record<string, unknown> {
+  const text = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v)
+      ? String(v)
+      : Array.isArray(v)
+        ? v.map(x => (typeof x === 'number' && Number.isFinite(x) ? String(x) : x))
+        : v;
+  if (tool === 'set' && 'value' in args) return { ...args, value: text(args.value) };
+  if (tool === 'type' && 'text' in args) return { ...args, text: text(args.text) };
+  if (tool === 'fill_form' && Array.isArray(args.fields)) {
+    return {
+      ...args,
+      fields: args.fields.map(f =>
+        f && typeof f === 'object' && 'value' in f ? { ...f, value: text((f as { value: unknown }).value) } : f,
+      ),
+    };
+  }
+  return args;
+}

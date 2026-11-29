@@ -7,3 +7,5 @@ export type { Storage } from './storage';
 export { db, closeDb, DB_NAME, DB_VERSION } from './db';
 export * from './shortcuts';
 export * from './profile';
+export * from './countries';
+export * from './sites';

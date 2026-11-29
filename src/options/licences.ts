@@ -8,6 +8,7 @@ export const LICENCES: Array<{ name: string; licence: string; url: string }> = [
   { name: '@radix-ui/react-dialog', licence: 'MIT', url: 'https://github.com/radix-ui/primitives' },
   { name: 'ai', licence: 'Apache-2.0', url: 'https://github.com/vercel/ai' },
   { name: 'aws4fetch', licence: 'MIT', url: 'https://github.com/mhart/aws4fetch' },
+  { name: 'country-flag-icons', licence: 'MIT', url: 'https://gitlab.com/catamphetamine/country-flag-icons' },
   { name: 'idb', licence: 'ISC', url: 'https://github.com/jakearchibald/idb' },
   { name: 'puppeteer-core', licence: 'Apache-2.0', url: 'https://github.com/puppeteer/puppeteer' },
   { name: 'react', licence: 'MIT', url: 'https://github.com/facebook/react' },

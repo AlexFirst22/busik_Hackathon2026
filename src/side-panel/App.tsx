@@ -37,12 +37,6 @@ import { HistoryIcon, LogoMark, NewChatIcon, SettingsIcon } from '@src/ui/icons'
 const NO_PROVIDERS: ProviderConfig[] = [];
 const NO_KEYS: Record<string, string> = {};
 
-/** The starters a new conversation offers when no shortcut is pinned: a short label and the text it sends. */
-const STARTERS = [
-  { label: 'panel.starter.summarize', text: 'panel.starter.summarizeText' },
-  { label: 'panel.starter.news', text: 'panel.starter.newsText' },
-] as const;
-
 /**
  * Brings a conversation's own tab to the front with its panel open. `sidePanel.open` needs the user's gesture, so it is
  * called before any await; the conversation's panel is already enabled on its tabs.
@@ -353,11 +347,6 @@ export function App() {
   };
 
   if (failure) return <p className="p-4 text-sm text-nb-danger-text">{failure}</p>;
-  // The quick start above the composer: at most three pinned shortcuts, or the fixed starters.
-  const pinned = shortcuts.filter(s => s.pinned).slice(0, 3);
-  const starters = pinned.length
-    ? pinned.map(s => ({ key: s.id, label: s.description || `/${s.name}`, title: s.text, run: () => runShortcut(s) }))
-    : STARTERS.map(s => ({ key: s.label, label: t(s.label), title: t(s.text), run: () => sendMessage(t(s.text)) }));
   const empty = !state.entries.length && !state.streaming;
 
   return (
@@ -420,31 +409,10 @@ export function App() {
         />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-            {state.loaded ? <LogoMark size={40} /> : null}
-            {state.loaded ? (
-              <p className="max-w-xs text-[24px] font-normal leading-tight text-nb-fg">{t('panel.empty')}</p>
-            ) : (
-              <p className="text-sm text-nb-muted">{t('panel.loading')}</p>
-            )}
+          {/* A new chat is an empty space above the composer; only a panel still loading says so. */}
+          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
+            {state.loaded ? null : <p className="text-sm text-nb-muted">{t('panel.loading')}</p>}
           </div>
-          {/* With no model, the no-model card above the composer takes the quick start's place. */}
-          {state.loaded && models.length ? (
-            <ul className="flex flex-col items-start gap-2 px-3 pb-2" aria-label={t('panel.starters')}>
-              {starters.map(s => (
-                <li key={s.key} className="max-w-full">
-                  <button
-                    type="button"
-                    title={s.title}
-                    disabled={!model}
-                    className="max-w-full truncate rounded-full border border-nb-border/60 bg-nb-bg px-4 py-2 text-[15px] text-nb-fg shadow-sm transition-colors hover:bg-nb-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:opacity-40"
-                    onClick={s.run}>
-                    {s.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       )}
       <HistoryDrawer

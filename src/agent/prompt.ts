@@ -1,6 +1,8 @@
 // The system prompt. Short and stable, so the prompt prefix stays cached:
 // the page header is the only part of a request that changes every turn.
 import { CUSTOM_INSTRUCTIONS_MAX } from '@src/store/types';
+import { countryCode, countryDomain, countryName } from '@src/store/countries';
+import { officialSites } from '@src/store/official-sites';
 export interface PromptOptions {
   /** Answer in this language; 'auto' follows the user's message. */
   responseLanguage?: string;
@@ -12,6 +14,8 @@ export interface PromptOptions {
   profileKeys?: string[];
   /** The user's answers on the welcome page, in their own words. */
   aboutUser?: { nativeCountry?: string; currentCountry?: string; about?: string };
+  /** Pages that reached a goal before in the user's country, one line each (src/store/sites.ts). */
+  knownSites?: { country: string; lines: string[] };
 }
 
 /** The contract for untrusted content. */
@@ -57,7 +61,7 @@ const ROLE = `You are Migra Perun, an agent that helps migrants in the user's ow
 - Data from the user: only with request_fields, never in plain text. First read the page's form and ask for every field it needs in one form (password and its repetition, SMS code, consents you cannot decide…). Same keys every time (full_name, email, phone, date_of_birth, nationality, address…), so saved values are offered. A new screen asking for more: a new form for just that.
 - Passwords and SMS codes: form fields of type "password" or "code". You get a placeholder such as {{secret:password}}, never the value: set it alone as the field's value (one field per call, no submit), then click the page's button.
 - A code sent by e-mail: call email_code when the site says it sent one; never ask the user or open Gmail yourself. Gmail signed out: ask_user "takeover" to sign in, then call it again. Code refused: have the site send a new one, call it again.
-- All steps done: done with outcome "success" and a short summary of what was achieved and what comes next.
+- All steps done: done with outcome "success", evidence copied word for word from the page that shows the result (a confirmation, the dates found), and a short summary. Not reached, or an error on the page: "partial" or "failed", honestly.
 
 ## How to work
 
@@ -118,6 +122,21 @@ export function agentSystemPrompt(options: PromptOptions = {}): string {
   );
   const about = aboutUserSection(options.aboutUser);
   if (about) sections.push(about);
+  const known = options.knownSites;
+  if (known?.lines.length) {
+    sections.push(
+      [
+        `## Sites that worked before in ${known.country}\n\nThese pages reached a goal before, with proof. When the task is the same kind, go there directly, then check the page as always: a site can change.`,
+        ...known.lines.slice(0, 8),
+      ].join('\n'),
+    );
+  }
+  const where = whereToLookSection(
+    countryCode(options.aboutUser?.currentCountry),
+    countryCode(options.aboutUser?.nativeCountry),
+    !!known?.lines.length,
+  );
+  if (where) sections.push(where);
   sections.push(`## Language\n\n${languageRule(options.responseLanguage)}`);
   return sections.join('\n\n');
 }
@@ -132,10 +151,53 @@ export function aboutUserSection(about?: PromptOptions['aboutUser']): string | n
   const current = clean(about?.currentCountry, 80);
   const text = clean(about?.about, 2000);
   if (!native && !current && !text) return null;
+  const nativeCode = countryCode(native);
+  const currentCode = countryCode(current);
   return [
     "## About the user\n\nThe user's own answers on the welcome page. Use them to pick the right country's official services and rules; do not ask for them again.",
-    ...(native ? [`- Native country: ${native}`] : []),
-    ...(current ? [`- Country they are in now: ${current}`] : []),
+    ...(native
+      ? [`- Native country: ${native}${nativeCode ? ` (${nativeCode}, sites on ${countryDomain(nativeCode)})` : ''}`]
+      : []),
+    ...(current ? [`- Country they are in now: ${current}${currentCode ? ` (${currentCode})` : ''}`] : []),
     ...(text ? [`<about-user>\n${text}\n</about-user>`] : []),
+  ].join('\n');
+}
+
+/**
+ * Where the agent looks for a site, in order: the pages that worked before (when there are any), the country's
+ * official portals and domains (official-sites.json), and only then other sites on the country's domain. The native
+ * country's official sites are for documents from home. None when the country the user is in is not known.
+ */
+export function whereToLookSection(
+  current: string | undefined,
+  native: string | undefined,
+  hasKnownSites: boolean,
+): string | null {
+  if (!current) return null;
+  const name = countryName(current);
+  const official = officialSites(current);
+  const steps: string[] = [];
+  if (hasKnownSites) steps.push(`The sites that worked before in ${current} (above), when the task is the same kind.`);
+  steps.push(
+    official
+      ? `${name}'s official portals: ${official.portals.join(', ')}. Its government's sites are on ${official.domains.join(', ')}: prefer pages there, and start from a portal when you do not know the exact page.`
+      : `${name}'s government's own sites: no list of its portals is kept, so look for its ministries' and offices' official domains.`,
+  );
+  steps.push(
+    `Only when those do not have it: other sites on ${countryDomain(current)} (offices', insurers', job portals' own domains), never foreign or commercial copies of official services.`,
+  );
+  const home = native && native !== current ? officialSites(native) : undefined;
+  return [
+    '## Where to look, in this order',
+    '',
+    ...steps.map((step, i) => `${i + 1}. ${step}`),
+    ...(home
+      ? [
+          '',
+          `For documents from home (${home.name}): ${home.portals.join(', ')}; official domains ${home.domains.join(', ')}.`,
+        ]
+      : native && native !== current
+        ? ['', `For documents from home: ${countryName(native)}'s official sites, on ${countryDomain(native)}.`]
+        : []),
   ].join('\n');
 }

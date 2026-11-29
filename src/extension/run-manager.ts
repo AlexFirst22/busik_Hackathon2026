@@ -10,6 +10,8 @@ import { planDisplay, toDisplay } from '@src/agent/display';
 import { checkForm, checkPlan, finishPlan, planLine, SECRET_TYPES } from '@src/agent/migrant';
 import type { PlanData } from '@src/agent/migrant';
 import { FIELD_KEY, profileStorage, saveToProfile } from '@src/store/profile';
+import { countryCode } from '@src/store/countries';
+import { rememberSite, siteLines, sitesStorage } from '@src/store/sites';
 import { placeholder, SecretVault } from './secrets';
 import { findCode, senderOf } from './email-code';
 import {
@@ -745,6 +747,7 @@ export class RunManager {
       'nb.siteRules',
       'nb.profile',
       'nb.perunSeeded',
+      'nb.sites',
     ]);
   }
 
@@ -1107,6 +1110,28 @@ export class RunManager {
     await session.call('tabs', { action: 'close', tabId }).catch(() => undefined);
     await session.call('tabs', { action: 'select', tabId: home }).catch(() => undefined);
     console.info(`[tabs] moved a page-opened tab into the chat's tab ${home}`);
+  }
+
+  /** Keeps the page where a run reached its goal, with the plan's goal and steps, under its country. */
+  async #rememberSite(
+    conversationId: string,
+    runId: string,
+    evidence: { quote: string; url: string; title: string },
+    title: string,
+  ): Promise<void> {
+    const plan = this.#plans.get(conversationId);
+    const ours = plan?.planId === `plan-${runId}` ? plan : undefined;
+    const profile = await profileStorage.get();
+    await rememberSite(
+      {
+        task: ours?.goal || title || 'Task',
+        url: evidence.url,
+        title: evidence.title,
+        evidence: evidence.quote,
+        steps: ours?.steps.map(s => s.title) ?? [],
+      },
+      countryCode(profile.current_country?.value),
+    ).catch(error => console.error('[sites] not kept', error));
   }
 
   /** Writes a plan entry and shows it; a plan of the same run replaces the earlier one in place. */
@@ -1526,7 +1551,10 @@ export class RunManager {
             customInstructions: settings.customInstructions,
             ...(await (async () => {
               const profile = await profileStorage.get();
+              const country = countryCode(profile.current_country?.value);
+              const sites = country ? (await sitesStorage.get())[country] : undefined;
               return {
+                ...(country && sites?.length ? { knownSites: { country, lines: siteLines(sites, country) } } : {}),
                 profileKeys: Object.keys(profile),
                 aboutUser: {
                   nativeCountry: profile.native_country?.value,
@@ -1545,6 +1573,7 @@ export class RunManager {
           turnCap: settings.turnCap,
           thumbnail,
           agentTool: (call, signal) => this.#agentTool(conversationId, call, signal),
+          requireEvidence: true,
           restore: restore ? { debt: restore.debt as DebtEntry[], guards: restore.guards } : undefined,
           takeSteering: () => {
             const queue = this.#queues.get(conversationId)?.splice(0) ?? [];
@@ -1562,7 +1591,11 @@ export class RunManager {
         record.outcome = end.outcome;
         record.debt = loop.debt;
         record.guards = loop.guards.state;
-        if (end.outcome === 'success') await this.#finishPlan(conversationId, runId, end.summary);
+        if (end.outcome === 'success') {
+          // A success the loop checked against the page: the page is kept as a site that worked.
+          if (end.evidence) await this.#rememberSite(conversationId, runId, end.evidence, conversation.title);
+          await this.#finishPlan(conversationId, runId, end.summary);
+        }
         if (end.status === 'failed' && end.reason) await this.#notice(conversationId, end.reason, 'error');
         if (end.status === 'stopped') {
           await this.#notice(conversationId, STOPPED_BY_USER, 'info');

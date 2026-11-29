@@ -12,7 +12,8 @@ import { currentLanguage, setLanguage, t, useLanguage } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { applyTheme } from '@src/ui/theme';
 import { LogoMark } from '@src/ui/icons';
-import { COUNTRY_CODES } from './countries';
+import { COUNTRY_CODES, countryCode } from '@src/store/countries';
+import { Flag } from '@src/ui/flag';
 
 const PANEL_PATH = 'sidepanel.html';
 const EMPTY: Profile = {};
@@ -101,8 +102,9 @@ export function Welcome() {
           <p className="max-w-md text-[15px] leading-relaxed text-nb-muted">{t('welcome.tagline')}</p>
         </header>
 
+        {/* Above what follows it: its animation makes it a layer of its own, and the country list drops out of it. */}
         <main
-          className="mp-rise w-full rounded-2xl border border-nb-border bg-nb-bg p-6 shadow-soft"
+          className="mp-rise relative z-10 w-full rounded-2xl border border-nb-border bg-nb-bg p-6 shadow-soft"
           style={{ animationDelay: '0.25s' }}>
           <Progress step={step} />
           <div key={step} className="mp-rise mt-5 flex flex-col gap-4">
@@ -182,7 +184,7 @@ function Progress({ step }: { step: number }) {
   );
 }
 
-/** A country, typed or picked from the list of every country in the interface's language. */
+/** A country, typed or picked from a list of every country, with its flag, in the interface's language. */
 function CountryInput({
   id,
   value,
@@ -195,33 +197,104 @@ function CountryInput({
   onEnter: () => void;
 }) {
   const language = currentLanguage();
-  const names = useMemo(() => {
+  const countries = useMemo(() => {
     const display = new Intl.DisplayNames([language.replace('_', '-')], { type: 'region' });
-    return COUNTRY_CODES.map(code => display.of(code) ?? code).sort((a, b) => a.localeCompare(b, language));
+    return COUNTRY_CODES.map(code => ({ code, name: display.of(code) ?? code })).sort((a, b) =>
+      a.name.localeCompare(b.name, language),
+    );
   }, [language]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
+  // Names that start with what was typed come first, then those that contain it.
+  const query = value.trim().toLowerCase();
+  const shown = useMemo(() => {
+    if (!query) return countries;
+    const starts = countries.filter(c => c.name.toLowerCase().startsWith(query));
+    const contains = countries.filter(c => !starts.includes(c) && c.name.toLowerCase().includes(query));
+    return [...starts, ...contains];
+  }, [countries, query]);
+  const chosen = countryCode(value);
+  useEffect(() => setActive(0), [query]);
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active, open]);
+  const pick = (name: string) => {
+    onChange(name);
+    setOpen(false);
+  };
+  const listId = `${id}-list`;
   return (
     <div className="relative">
-      <GlobeIcon />
+      <span className="pointer-events-none absolute left-3.5 top-1/2 flex -translate-y-1/2">
+        <Flag code={chosen} width={22} />
+      </span>
       <input
         // A new question gets the focus, so the user can type at once.
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         id={id}
-        list={`${id}-list`}
+        role="combobox"
+        aria-expanded={open && shown.length > 0}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && shown[active] ? `${id}-${shown[active].code}` : undefined}
         aria-label={t(id === WELCOME_KEYS.native ? 'welcome.q.native' : 'welcome.q.current')}
-        className={`${field} pl-10`}
+        autoComplete="off"
+        className={`${field} pl-12`}
         placeholder={t('welcome.countryPlaceholder')}
         value={value}
-        onChange={e => onChange(e.target.value)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onChange={e => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
         onKeyDown={e => {
-          if (e.key === 'Enter') onEnter();
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setOpen(true);
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            setActive(a => Math.min(Math.max(a + step, 0), Math.max(shown.length - 1, 0)));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            // Enter picks the highlighted country; with the list closed, or the country already picked, it goes on.
+            if (open && shown[active] && shown[active].name !== value) pick(shown[active].name);
+            else onEnter();
+          } else if (e.key === 'Escape') {
+            setOpen(false);
+          }
         }}
       />
-      <datalist id={`${id}-list`}>
-        {names.map(name => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
+      {open && shown.length ? (
+        <ul
+          ref={list}
+          id={listId}
+          role="listbox"
+          aria-label={t('welcome.countryPlaceholder')}
+          className="absolute inset-x-0 top-full z-10 mt-1.5 max-h-64 overflow-y-auto rounded-lg border border-nb-border bg-nb-bg p-1 shadow-pop">
+          {shown.map((c, i) => (
+            // The list follows the field's keys (the field has the focus), so its options take no focus of their own.
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+            <li
+              key={c.code}
+              id={`${id}-${c.code}`}
+              role="option"
+              aria-selected={i === active}
+              className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[14px] ${i === active ? 'bg-nb-surface text-nb-fg' : 'text-nb-fg'}`}
+              // Picked on mouse down, before the field's blur closes the list.
+              onMouseDown={e => {
+                e.preventDefault();
+                pick(c.name);
+              }}
+              onMouseEnter={() => setActive(i)}>
+              <Flag code={c.code} width={22} />
+              <span className="truncate">{c.name}</span>
+              {c.name === value ? <span className="ml-auto text-nb-positive">✓</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -266,23 +339,6 @@ function Arrow({ up = false }: { up?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden fill="none" stroke="currentColor" strokeWidth={2}>
       <path d={up ? 'M12 19V5M5 12l7-7 7 7' : 'M5 12h14M13 5l7 7-7 7'} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function GlobeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={18}
-      height={18}
-      aria-hidden
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-nb-muted">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
     </svg>
   );
 }

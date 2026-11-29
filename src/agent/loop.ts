@@ -7,6 +7,8 @@ import type { ModelMessage, ToolCallRequest, TurnResult } from '@src/llm';
 import { activeBranch, appendEntry, getEntries, newId, putEntry } from '@src/store/conversations';
 import type { Entry, EntryOf, GuardState, MessagePart, PermissionMode, RunStatus, Usage } from '@src/store/types';
 import { addUsage, RUN_STALLED, ZERO_USAGE } from '@src/store/types';
+import { evidenceFound, looksLikeError, MIN_EVIDENCE, proofRefusal } from './evidence';
+import type { Evidence } from './evidence';
 import type { AgentEvent, ToolRow } from '@src/ui/protocol';
 import { contextChars, toModelMessages } from './context';
 import { browserState } from './header';
@@ -21,7 +23,7 @@ import { runCompaction, runShorten } from './compaction';
 import { attachmentBytes, attachmentParts, readAttachment } from './attachments';
 import { learnFrom, turnEffort } from './run';
 import type { ResolvedModel } from './run';
-import { allTools, DONE_TOOL, kindOf, PAGE_ACTIONS } from './tools';
+import { allTools, DONE_TOOL, kindOf, PAGE_ACTIONS, textValues } from './tools';
 import type { AgentTool, ToolKind } from './tools';
 
 /** Every tool result is capped; a cut keeps a boundary's end marker. */
@@ -95,6 +97,11 @@ export interface LoopOptions {
   takeSteering?: () => string[];
   /** Makes a small thumbnail of a screenshot for the activity block; none when absent. */
   thumbnail?: (base64: string, mimeType: string) => Promise<string | undefined>;
+  /**
+   * done(success) after work on pages needs evidence from a page, a finished plan, no failed action left unchecked, and
+   * a page that is not an error page. The product sets it; the loop's own tests leave it off.
+   */
+  requireEvidence?: boolean;
   /** Runs an agent tool (read_attachment, save_file); `done` is the loop's own. */
   agentTool?: (
     call: ToolCallRequest,
@@ -111,6 +118,8 @@ export interface LoopEnd {
   /** The provider's failure that ended the run, as its status code says. */
   providerError?: { status?: number; overflow: boolean; network?: boolean };
   summary?: string;
+  /** For a success the loop checked: the text that proved it, and the page it was on. */
+  evidence?: Evidence;
   usage: Usage;
   turns: number;
 }
@@ -195,6 +204,14 @@ export class AgentLoop {
   /** Some page action reached the page in this run: a plain-text ending then needs done. */
   #mutated = false;
   #plainEndings = 0;
+  /** The run called the layer: a success must then be proved from a page. */
+  #pageWork = false;
+  /** The texts of the run's recent layer results, where evidence is looked for. */
+  #seenTexts: string[] = [];
+  /** A page action that failed, while nothing since has gone through: what it was. */
+  #failedAction: string | null = null;
+  /** The proof of the run's success, once done(success) was accepted with it. */
+  #evidence: Evidence | undefined;
   /** The run's latest plan (`plan_steps`) has steps that are not done. */
   #planOpen = false;
 
@@ -568,6 +585,7 @@ export class AgentLoop {
     const notes: string[] = [];
     if (!outcome.skipped && !outcome.done && outcome.call.toolName !== 'done') {
       this.#trackDebt(outcome);
+      this.#trackProof(outcome);
       const verdict = this.guards.record(
         outcome.call.toolName,
         (outcome.call.input ?? {}) as Record<string, unknown>,
@@ -714,7 +732,51 @@ export class AgentLoop {
     for (const d of this.#debt) if (d.state === 'open' && !open.has(d.tabId)) d.state = 'unverifiable';
   }
 
-  /** Accepts or refuses done: success is refused while debt is left. */
+  /** Follows what a success would be proved with: the texts the run saw, a failed action, the plan. */
+  #trackProof(outcome: CallOutcome): void {
+    this.#trackPlan([outcome]);
+    const r = outcome.result;
+    if (!r) return;
+    this.#pageWork = true;
+    if (r.ok) {
+      this.#seenTexts.push(outcome.text.slice(0, 40_000));
+      if (this.#seenTexts.length > 40) this.#seenTexts.shift();
+      this.#failedAction = null;
+    } else if (PAGE_ACTIONS.has(outcome.call.toolName)) {
+      const line = outcome.text.split('\n').find(l => l.trim()) ?? 'an error';
+      this.#failedAction = `${outcome.call.toolName}: ${line.slice(0, 160)}`;
+    }
+  }
+
+  /**
+   * Why done(success) is not proved, or none: the evidence must be on a page the run saw (read again from the active
+   * tab when it is not in the recent results), the plan finished, no failed action left unchecked, and the page not
+   * an error page.
+   */
+  async #proofProblems(args: Record<string, unknown>): Promise<string[]> {
+    const reasons: string[] = [];
+    if (this.#planOpen)
+      reasons.push('the plan has steps that are not done: finish them, or mark what was not reached.');
+    if (this.#failedAction)
+      reasons.push(`your last page action failed (${this.#failedAction}) and nothing since shows the page is right.`);
+    const quote = typeof args.evidence === 'string' ? args.evidence.trim() : '';
+    const tabs = await this.options.layer.tabs().catch(() => null);
+    const active = tabs?.tabs.find(t => t.tabId === (tabs.activeTabId ?? this.#activeTab)) ?? tabs?.tabs[0];
+    if (active && looksLikeError(active.title))
+      reasons.push(`the page's title «${active.title}» says it is an error page.`);
+    if (quote.length < MIN_EVIDENCE) {
+      reasons.push('give evidence: the text, copied from the page, that shows the goal is reached.');
+    } else if (!evidenceFound(quote, this.#seenTexts)) {
+      const page = await this.options.layer.call('read', { format: 'text', maxChars: 60_000 }).catch(() => null);
+      if (!page?.ok || !evidenceFound(quote, [page.text]))
+        reasons.push('the evidence is not on the page: observe the page and copy the text exactly as it is there.');
+    }
+    if (!reasons.length)
+      this.#evidence = { quote: quote.slice(0, 300), url: active?.url ?? '', title: active?.title ?? '' };
+    return reasons;
+  }
+
+  /** Accepts or refuses done: success is refused while debt is left, or, in the product, while it is not proved. */
   async #judgeDone(call: ToolCallRequest, kind: ToolKind, args: Record<string, unknown>): Promise<CallOutcome> {
     const outcomeArg = (['success', 'partial', 'failed'] as const).find(o => o === args.outcome) ?? 'partial';
     let summary = String(args.summary ?? '');
@@ -727,6 +789,16 @@ export class AgentLoop {
         return { call, kind, text: refusal(open), isError: true, done: { outcome: 'partial', summary } };
       }
       return { call, kind, text: refusal(open), isError: true };
+    }
+    if (outcomeArg === 'success' && this.options.requireEvidence && this.#pageWork) {
+      const problems = await this.#proofProblems(args);
+      if (problems.length) {
+        this.#doneRefusals++;
+        // Refused twice in a row: the run ends as partial, with the agent's summary; it was not proved.
+        if (this.#doneRefusals >= 2)
+          return { call, kind, text: proofRefusal(problems), isError: true, done: { outcome: 'partial', summary } };
+        return { call, kind, text: proofRefusal(problems), isError: true };
+      }
     }
     this.#doneRefusals = 0;
     const lost = unverifiedLines(this.#debt);
@@ -757,7 +829,14 @@ export class AgentLoop {
     const done = outcomes.find(o => o.done)?.done;
     if (done) {
       const status: RunStatus = done.outcome === 'failed' ? 'failed' : 'done';
-      return { status, outcome: done.outcome, summary: done.summary, usage: this.#usage, turns: this.#turns };
+      return {
+        status,
+        outcome: done.outcome,
+        summary: done.summary,
+        ...(done.outcome === 'success' && this.#evidence ? { evidence: this.#evidence } : {}),
+        usage: this.#usage,
+        turns: this.#turns,
+      };
     }
     if (this.#guardStop) return this.salvage(this.#guardStop.reason, `guard_${this.#guardStop.guard}`);
     this.#trackPlan(outcomes);
@@ -1154,7 +1233,9 @@ export class AgentLoop {
       outcome = { call, kind, text: r.text, isError: r.isError };
     } else {
       // Mutations return their diff; the model never sets `observe`.
-      const sent = kind === 'mutate' && call.toolName !== 'tabs' ? { ...args, observe: 'diff' } : args;
+      // Numbers the model typed go to the page as text (see textValues).
+      const typed = textValues(call.toolName, args);
+      const sent = kind === 'mutate' && call.toolName !== 'tabs' ? { ...typed, observe: 'diff' } : typed;
       const result = await this.options.layer.call(call.toolName, sent, signal);
       outcome = { call, kind, text: result.text, isError: !result.ok, result };
     }

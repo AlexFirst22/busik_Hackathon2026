@@ -6,6 +6,8 @@ import { t } from '@src/ui/i18n';
 import { profileStorage, removeFromProfile } from '@src/store/profile';
 import type { Profile } from '@src/store/profile';
 import { SettingsCard } from './SettingsCard';
+import { Flag } from '@src/ui/flag';
+import { countryCode } from '@src/store/countries';
 
 const EMPTY: Profile = {};
 
@@ -28,7 +30,12 @@ export function ProfileCard() {
                 <span className="w-40 shrink-0 truncate text-nb-muted" title={key}>
                   {v.label || key}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{v.value}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  {key.endsWith('_country') || key === 'nationality' ? (
+                    <Flag code={countryCode(v.value)} width={18} />
+                  ) : null}
+                  <span className="truncate">{v.value}</span>
+                </span>
                 <Button variant="secondary" onClick={() => void removeFromProfile(key)}>
                   {t('profile.delete')}
                 </Button>

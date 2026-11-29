@@ -1,0 +1,202 @@
+{
+  "schema_version": "1.0",
+  "description": "Central e-Government portals and official domain validation patterns for EU-27 and Ukraine",
+  "countries": [
+    {
+      "iso_code": "AT",
+      "name_en": "Austria",
+      "central_portals": ["https://www.oesterreich.gv.at"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gv\\.at$"
+    },
+    {
+      "iso_code": "BE",
+      "name_en": "Belgium",
+      "central_portals": ["https://www.belgium.be", "https://my.belgium.be"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(fgov\\.be|belgium\\.be|vlaanderen\\.be|wallonie\\.be|brussels)$"
+    },
+    {
+      "iso_code": "BG",
+      "name_en": "Bulgaria",
+      "central_portals": ["https://egov.bg"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(government\\.bg|egov\\.bg)$"
+    },
+    {
+      "iso_code": "CY",
+      "name_en": "Cyprus",
+      "central_portals": ["https://www.gov.cy"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.cy$"
+    },
+    {
+      "iso_code": "CZ",
+      "name_en": "Czechia",
+      "central_portals": ["https://gov.cz", "https://portal.gov.cz"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.cz|mvcr\\.cz)$"
+    },
+    {
+      "iso_code": "DE",
+      "name_en": "Germany",
+      "central_portals": ["https://verwaltung.bund.de", "https://www.bund.de"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(bund\\.de|gov\\.de)$"
+    },
+    {
+      "iso_code": "DK",
+      "name_en": "Denmark",
+      "central_portals": ["https://www.borger.dk", "https://virk.dk"],
+      "has_dedicated_gov_tld": false,
+      "domain_regex": "^([a-z0-9-]+\\.)*(borger\\.dk|virk\\.dk|fm\\.dk|um\\.dk|uim\\.dk|nyidanmark\\.dk|skat\\.dk)$"
+    },
+    {
+      "iso_code": "EE",
+      "name_en": "Estonia",
+      "central_portals": ["https://www.eesti.ee"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(riik\\.ee|gov\\.ee|eesti\\.ee|politsei\\.ee)$"
+    },
+    {
+      "iso_code": "ES",
+      "name_en": "Spain",
+      "central_portals": ["https://administracion.gob.es", "https://sede.administracionespublicas.gob.es"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gob\\.es$"
+    },
+    {
+      "iso_code": "FI",
+      "name_en": "Finland",
+      "central_portals": ["https://www.suomi.fi"],
+      "has_dedicated_gov_tld": false,
+      "domain_regex": "^([a-z0-9-]+\\.)*(suomi\\.fi|valtioneuvosto\\.fi|migri\\.fi|vero\\.fi|kela\\.fi)$"
+    },
+    {
+      "iso_code": "FR",
+      "name_en": "France",
+      "central_portals": ["https://www.service-public.fr"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(gouv\\.fr|service-public\\.fr)$"
+    },
+    {
+      "iso_code": "GR",
+      "name_en": "Greece",
+      "central_portals": ["https://www.gov.gr"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.gr$"
+    },
+    {
+      "iso_code": "HR",
+      "name_en": "Croatia",
+      "central_portals": ["https://gov.hr"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.hr$"
+    },
+    {
+      "iso_code": "HU",
+      "name_en": "Hungary",
+      "central_portals": ["https://www.magyarorszag.hu"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.hu|magyarorszag\\.hu)$"
+    },
+    {
+      "iso_code": "IE",
+      "name_en": "Ireland",
+      "central_portals": ["https://www.gov.ie"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.ie|irishimmigration\\.ie)$"
+    },
+    {
+      "iso_code": "IT",
+      "name_en": "Italy",
+      "central_portals": ["https://io.italia.it", "https://www.italia.it"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.it|interno\\.it|italia\\.it|esteri\\.it)$"
+    },
+    {
+      "iso_code": "LT",
+      "name_en": "Lithuania",
+      "central_portals": ["https://www.epaslaugos.lt"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(lrv\\.lt|gov\\.lt|epaslaugos\\.lt|migracija\\.lt)$"
+    },
+    {
+      "iso_code": "LU",
+      "name_en": "Luxembourg",
+      "central_portals": ["https://guichet.public.lu"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(public\\.lu|gouvernement\\.lu)$"
+    },
+    {
+      "iso_code": "LV",
+      "name_en": "Latvia",
+      "central_portals": ["https://latvija.gov.lv"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.lv$"
+    },
+    {
+      "iso_code": "MT",
+      "name_en": "Malta",
+      "central_portals": ["https://www.servizz.gov.mt"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.mt$"
+    },
+    {
+      "iso_code": "NL",
+      "name_en": "Netherlands",
+      "central_portals": ["https://www.overheid.nl", "https://www.rijksoverheid.nl"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(overheid\\.nl|rijksoverheid\\.nl|ind\\.nl)$"
+    },
+    {
+      "iso_code": "PL",
+      "name_en": "Poland",
+      "central_portals": ["https://www.gov.pl", "https://mobywatel.gov.pl"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.pl$"
+    },
+    {
+      "iso_code": "PT",
+      "name_en": "Portugal",
+      "central_portals": ["https://www.gov.pt"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.pt$"
+    },
+    {
+      "iso_code": "RO",
+      "name_en": "Romania",
+      "central_portals": ["https://www.ghiseul.ro", "https://edirect.e-guvernare.ro"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.ro|e-guvernare\\.ro|ghiseul\\.ro)$"
+    },
+    {
+      "iso_code": "SE",
+      "name_en": "Sweden",
+      "central_portals": ["https://www.regeringen.se", "https://www.verksamt.se"],
+      "has_dedicated_gov_tld": false,
+      "domain_regex": "^([a-z0-9-]+\\.)*(regeringen\\.se|verksamt\\.se|migrationsverket\\.se|skatteverket\\.se|polisen\\.se)$"
+    },
+    {
+      "iso_code": "SI",
+      "name_en": "Slovenia",
+      "central_portals": ["https://e-uprava.gov.si"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.si$"
+    },
+    {
+      "iso_code": "SK",
+      "name_en": "Slovakia",
+      "central_portals": ["https://www.slovensko.sk"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.sk|slovensko\\.sk|minv\\.sk)$"
+    },
+    {
+      "iso_code": "UA",
+      "name_en": "Ukraine",
+      "central_portals": ["https://diia.gov.ua", "https://www.kmu.gov.ua"],
+      "has_dedicated_gov_tld": true,
+      "domain_regex": "^([a-z0-9-]+\\.)*gov\\.ua$"
+    }
+  ]
+}
