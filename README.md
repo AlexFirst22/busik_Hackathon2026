@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="Designer.png" alt="Byrokrat logo" width="160">
+<img src="byrokrat_logo_horizontal_dark-text.png" alt="Byrokrat logo" width="400">
 
-# Byrokrat
+
  
 **The bureaucrat in your browser.**
 Tell it what you need — register on a website, renew a passport, pay a fine abroad — and it does the paperwork in any language. You keep the final say.
