@@ -108,7 +108,7 @@ flowchart LR
  
 ## Built on
  
-Byrokrat is built on **[Nanobrowser](https://github.com/nanobrowser/nanobrowser)** (commit `f24c0cb`, 23 Nov 2026) by alexchenzl and contributors, licensed under the **Apache License 2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+Byrokrat is built on **[Nanobrowser](https://github.com/nanobrowser/nanobrowser)** (commit `f24c0cb`, 23 Nov 2026) by alexchenzl and contributors, licensed under the **Apache License 2.0** (see [LICENSE](LICENSE)).
  
 The browser control layer, the agent loop, the model providers, the side panel and settings UI, and the test fixtures come from Nanobrowser. Nanobrowser itself builds on Puppeteer, the Vercel AI SDK, WXT and Browser Use. The internal package name of this repository is *Migra Perun*.
  
