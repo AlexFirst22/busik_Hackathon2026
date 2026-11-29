@@ -9,6 +9,7 @@ import type { Entry, EntryOf, GuardState, MessagePart, PermissionMode, RunStatus
 import { addUsage, RUN_STALLED, ZERO_USAGE } from '@src/store/types';
 import { evidenceFound, looksLikeError, MIN_EVIDENCE, proofRefusal } from './evidence';
 import type { Evidence } from './evidence';
+import { errorNote, isRefusal, refusalNote, siteMessages } from './site-messages';
 import type { AgentEvent, ToolRow } from '@src/ui/protocol';
 import { contextChars, toModelMessages } from './context';
 import { browserState } from './header';
@@ -114,7 +115,7 @@ export interface LoopEnd {
   outcome?: 'success' | 'partial' | 'failed';
   reason?: string;
   /** Why the run ended badly, when the loop knows: a guard, the context, the provider, or a reply cut off. */
-  cause?: 'guard_errors' | 'guard_no_effect' | 'context' | 'provider' | 'cut';
+  cause?: 'guard_errors' | 'guard_no_effect' | 'guard_site_refused' | 'context' | 'provider' | 'cut';
   /** The provider's failure that ended the run, as its status code says. */
   providerError?: { status?: number; overflow: boolean; network?: boolean };
   summary?: string;
@@ -200,7 +201,12 @@ export class AgentLoop {
   #debt: DebtEntry[] = [];
   readonly guards: Guards;
   /** A guard asked to stop the run. */
-  #guardStop: { reason: string; guard: 'errors' | 'no_effect' } | null = null;
+  #guardStop: { reason: string; guard: 'errors' | 'no_effect' | 'site_refused' } | null = null;
+  /**
+   * What the site said after the last action, while it stands: a refusal (`hard`: only done, ask_user and reads go on),
+   * or an error (no other site before the user knows). `refused` counts the calls turned away since.
+   */
+  #siteStop: { message: string; site: string; hard: boolean; refused: number } | null = null;
   /** Some page action reached the page in this run: a plain-text ending then needs done. */
   #mutated = false;
   #plainEndings = 0;
@@ -565,6 +571,8 @@ export class AgentLoop {
       return { call, kind, isError: true, text: `error: ${call.toolName} is not available in this run.` };
     }
     const args = (call.input ?? {}) as Record<string, unknown>;
+    const held = this.#heldBySite(call, kind, args);
+    if (held) return { call, kind, isError: true, text: held };
     if (call.toolName === 'tabs' && args.action === 'close') {
       const tabId = (args.tabId as number | undefined) ?? this.#activeTab;
       if (this.#debt.some(d => d.state === 'open' && d.tabId === tabId)) {
@@ -586,6 +594,8 @@ export class AgentLoop {
     if (!outcome.skipped && !outcome.done && outcome.call.toolName !== 'done') {
       this.#trackDebt(outcome);
       this.#trackProof(outcome);
+      const said = this.#trackSite(outcome);
+      if (said) notes.push(note(said));
       const verdict = this.guards.record(
         outcome.call.toolName,
         (outcome.call.input ?? {}) as Record<string, unknown>,
@@ -732,6 +742,68 @@ export class AgentLoop {
     for (const d of this.#debt) if (d.state === 'open' && !open.has(d.tabId)) d.state = 'unverifiable';
   }
 
+  /**
+   * What the site said in answer to a page action: a refusal holds the run's page work, an error holds leaving the
+   * site, each with a note for the agent. An action on the page with no error since clears an error; the user's answer
+   * (ask_user, or a message during the run) clears either.
+   */
+  #trackSite(outcome: CallOutcome): string | null {
+    const tool = outcome.call.toolName;
+    if (tool === 'ask_user') {
+      if (!outcome.isError) this.#siteStop = null;
+      return null;
+    }
+    const r = outcome.result;
+    if (!r || !PAGE_ACTIONS.has(tool) || tool === 'scroll' || tool === 'hover') return null;
+    const messages = siteMessages(outcome.text);
+    const url = r.page?.url ?? (this.#activeTab !== null ? this.#seen.get(this.#activeTab) : undefined) ?? '';
+    const site = siteOf(url) || 'this site';
+    const refused = messages.find(m => m.refusal);
+    if (refused) {
+      this.#siteStop = { message: refused.text, site, hard: true, refused: 0 };
+      return refusalNote(refused.text, site);
+    }
+    // A page the agent only went to is not the site's answer to something it did.
+    const error = tool === 'navigate' ? undefined : messages.find(m => m.error || isRefusal(m.text));
+    if (error) {
+      if (!this.#siteStop?.hard) this.#siteStop = { message: error.text, site, hard: false, refused: 0 };
+      return errorNote(error.text, site);
+    }
+    if (r.ok && this.#siteStop && !this.#siteStop.hard && tool !== 'navigate') this.#siteStop = null;
+    return null;
+  }
+
+  /**
+   * A call the site's last answer holds back, with the refusal text; none when it may run. After a refusal only reads,
+   * the plan, saving a file and asking the user go on; after an error, leaving the site waits for the user. Held twice,
+   * the run stops and the user gets the summary.
+   */
+  #heldBySite(call: ToolCallRequest, kind: ToolKind, args: Record<string, unknown>): string | null {
+    const stop = this.#siteStop;
+    if (!stop) return null;
+    const tool = call.toolName;
+    let text: string | null = null;
+    if (stop.hard) {
+      const free = kind === 'read' || kind === 'control' || tool === 'plan_steps' || tool === 'save_file';
+      if (!free)
+        text = `refused: the site ${stop.site} refused («${stop.message}»), so nothing more is done on pages in this run. Call done with outcome "failed" and quote the site's message to the user, or ask_user if only the user can resolve it.`;
+    } else {
+      const away =
+        (tool === 'navigate' && typeof args.url === 'string' && siteOf(args.url) !== stop.site) ||
+        (tool === 'tabs' && args.action === 'open');
+      if (away)
+        text = `refused: the page on ${stop.site} showed an error («${stop.message}»). Do not go to another site or way before the user knows: correct it on this page if the message says how, otherwise ask_user or call done "failed" quoting the message.`;
+    }
+    if (!text) return null;
+    stop.refused++;
+    if (stop.refused >= 2)
+      this.#guardStop ??= {
+        reason: `the site ${stop.site} ${stop.hard ? 'refused' : 'showed an error'}: «${stop.message}».`,
+        guard: 'site_refused',
+      };
+    return text;
+  }
+
   /** Follows what a success would be proved with: the texts the run saw, a failed action, the plan. */
   #trackProof(outcome: CallOutcome): void {
     this.#trackPlan([outcome]);
@@ -755,6 +827,8 @@ export class AgentLoop {
    */
   async #proofProblems(args: Record<string, unknown>): Promise<string[]> {
     const reasons: string[] = [];
+    if (this.#siteStop?.hard)
+      reasons.push(`the site ${this.#siteStop.site} refused («${this.#siteStop.message}»): that is not a success.`);
     if (this.#planOpen)
       reasons.push('the plan has steps that are not done: finish them, or mark what was not reached.');
     if (this.#failedAction)
@@ -871,7 +945,10 @@ export class AgentLoop {
    * The salvage call: when a guard or the turn cap stops the run, one last request in which only `done` is offered, so
    * the user gets an honest summary rather than a silent stop.
    */
-  async salvage(reason: string, cause: 'guard_errors' | 'guard_no_effect' | 'cap'): Promise<LoopEnd> {
+  async salvage(
+    reason: string,
+    cause: 'guard_errors' | 'guard_no_effect' | 'guard_site_refused' | 'cap',
+  ): Promise<LoopEnd> {
     const failedEnd: LoopEnd =
       cause === 'cap'
         ? { status: 'capped', outcome: 'partial', reason, usage: this.#usage, turns: this.#turns }
@@ -989,6 +1066,8 @@ export class AgentLoop {
 
   async #deliverSteering(): Promise<void> {
     const texts = this.options.takeSteering?.() ?? [];
+    // The user spoke: what they said decides what comes after the site's answer.
+    if (texts.length) this.#siteStop = null;
     for (const text of texts) {
       const entry = await this.writer.userMessage(text);
       this.options.emit({ type: 'message_end', entry: { kind: 'user', id: entry.id, text, at: entry.at } });

@@ -41,7 +41,7 @@ describe('official sites', () => {
       new Date('2026-11-29'),
     );
     expect(siteLines(sites.SK, 'SK')[0]).toBe(
-      '- Термин: https://portal.minv.sk/r («Rezervácia»), official site, worked 1×',
+      '- «Термин»: https://portal.minv.sk/r («Rezervácia»), official site, worked 1×',
     );
   });
 });

@@ -21,6 +21,20 @@ const VOLATILITY_MS = 400;
 /** Weak signals: mutations alone do not say the action did something. */
 const WEAK = / mutations? in /;
 
+/**
+ * The page's messages that are new since `before`, as signals: `site error «…»` when its role, class or colour says
+ * error, `notice «…»` otherwise. Text already given as an alert or a validation message is not repeated.
+ */
+export function noticeSignals(facts: PageFacts | null, before: PageFacts | null): string[] {
+  if (!facts?.notices) return [];
+  const old = new Set((before?.notices ?? []).map(n => n.text));
+  const said = new Set([...facts.alerts, ...facts.invalid].filter(a => !before?.alerts.includes(a)));
+  return facts.notices
+    .filter(n => !old.has(n.text) && !said.has(n.text))
+    .slice(0, 4)
+    .map(n => `${n.error ? 'site error' : 'notice'} ${quote(n.text)}`);
+}
+
 interface Snapshot {
   url: string;
   state: ProbeState | null;
@@ -303,8 +317,12 @@ export class Evidence {
           const layers = facts.layers.filter(l => !this.#factsBefore!.layers.includes(l));
           if (layers.length)
             strong.push(`+${layers.length} top-level layer: ${layers.map(l => quote(l, 80)).join(', ')}`);
+          strong.push(...noticeSignals(facts, this.#factsBefore));
         }
         if (focus && focus !== this.#focusBefore && focus !== 'the target') strong.push(`focus → ${quote(focus, 80)}`);
+      } else if (this.#navigation?.kind === 'new-document') {
+        // A form posted to the server answers with a new page: its messages (an error, a refusal) are all new.
+        strong.push(...noticeSignals(await this.#topFacts(), null));
       }
       let verdict: EvidenceResult['effect']['verdict'] = strong.length || weak.length ? 'changed' : 'none';
       // Only weak evidence: watch the block a little longer; a page that keeps changing by itself is not this action.
@@ -329,6 +347,17 @@ export class Evidence {
       };
     } finally {
       this.dispose();
+    }
+  }
+
+  /** The facts of the tab's top document, as it is now (after a navigation, the new one). */
+  async #topFacts(): Promise<PageFacts | null> {
+    try {
+      const frame = (await (await this.ctx.attach()).topology.frames())[0];
+      if (!frame || !this.ctx.tab().probe) return null;
+      return await this.ctx.tab().probe!.callGlobal<PageFacts>(frame, 'pageFacts');
+    } catch {
+      return null;
     }
   }
 

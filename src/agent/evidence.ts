@@ -32,15 +32,49 @@ export function evidenceFound(evidence: string, texts: readonly string[]): boole
   });
 }
 
-/**
- * A page title that says the page is an error, in the languages of the sites the users meet: HTTP errors, "not
- * found", "error", "access denied".
- */
-const ERROR_TITLE =
-  /(^|\D)(40[0134]|50[0234])(\D|$)|not found|page not found|\berror\b|access denied|forbidden|chyba|nenájden|neplatn|ошибк|не найден|доступ запрещ|fehler|nicht gefunden|zugriff verweigert|błąd|nie znaleziono/i;
+/** Whole words or phrases, in any script: `\b` knows only ASCII letters. */
+const words = (alternatives: string) => new RegExp(`(?<![\\p{L}\\d])(?:${alternatives})(?![\\p{L}\\d])`, 'iu');
 
+/** An HTTP error's code: the title starts with it ("404", "HTTP 500 –"), or it stands next to an error word. */
+const ERROR_CODE =
+  /(?:^\s*(?:http\s*)?|(?:error|chyba|fehler|błąd|ошибка|помилка)\s*[:\-–—]?\s*)(?:40[0134]|50[0234])(?!\d)/iu;
+
+/**
+ * Words that say the page is an error, in the languages of the sites the users meet. Whole words only, so pages about
+ * errors or invalid documents ("Overenie neplatných dokladov", "Časté chyby v žiadosti") are not error pages, and no
+ * bare number counts ("Formulár 401", "Izba 500").
+ */
+const ERROR_WORDS = words(
+  [
+    'error',
+    'not found',
+    'access denied',
+    'forbidden',
+    'service unavailable',
+    'chyba',
+    'nenájdené',
+    'nebola nájdená',
+    'sa nenašla',
+    'prístup zamietnutý',
+    'nenalezeno',
+    'nebyla nalezena',
+    'ошибка',
+    'не найдена',
+    'не найдено',
+    'доступ запрещ[её]н',
+    'помилка',
+    'не знайдено',
+    'fehler',
+    'nicht gefunden',
+    'zugriff verweigert',
+    'błąd',
+    'nie znaleziono',
+  ].join('|'),
+);
+
+/** A page title that says the page is an error: an HTTP error code, or an error word in the users' languages. */
 export function looksLikeError(title: string): boolean {
-  return ERROR_TITLE.test(title);
+  return ERROR_CODE.test(title) || ERROR_WORDS.test(title);
 }
 
 /** What the run proved, for the run's end and the saved sites. */

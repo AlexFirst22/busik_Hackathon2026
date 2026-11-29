@@ -194,7 +194,7 @@ function Time({ at, now }: { at: string; now: number }) {
 }
 
 /** Copy as an icon, with a check for a moment once copied. */
-function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text }: { text: string }) {
   // When it last copied, so a second copy shows the check for its own 1.5 s.
   const [copiedAt, setCopiedAt] = useState(0);
   const copied = copiedAt > 0;
@@ -275,7 +275,7 @@ function ItemView({
  * A notice is stored in English, as the worker wrote it; one that has a `notice.*` string in the catalogue is shown in
  * the panel's language.
  */
-function noticeText(text: string): string {
+export function noticeText(text: string): string {
   const key = NOTICE_KEYS.find(k => en[k] === text);
   return key ? t(key) : text;
 }
@@ -286,7 +286,7 @@ const NOTICE_KEYS = (Object.keys(en) as MessageKey[]).filter(k => k.startsWith('
  * A file the agent saved: its name, Open and Show in folder. The two buttons need Chrome's downloads permissions; while
  * either is not allowed they are not shown, and they never ask for it.
  */
-function SavedFile({ name, downloadId, bytes }: { name: string; downloadId: number; bytes: number }) {
+export function SavedFile({ name, downloadId, bytes }: { name: string; downloadId: number; bytes: number }) {
   const granted = useGrantedPermissions();
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-nb-border bg-nb-bg px-2.5 py-1.5 text-xs shadow-sm">

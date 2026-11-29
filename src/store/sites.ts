@@ -91,18 +91,43 @@ export async function removeSite(country: string, id: string): Promise<void> {
   });
 }
 
+/**
+ * Text a page wrote (its title) or a task the model named, as data in the prompt: one line, inside «…» (the prompt's
+ * contract for untrusted text), with no « or » of its own, so it cannot close the quote and read as an instruction.
+ */
+function quoted(text: string, max: number): string {
+  const clean = text
+    .replace(/[«»<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+  return clean ? `«${clean}»` : '';
+}
+
+/** The address as the browser writes it (no spaces or line breaks), or none when it is not an http(s) address. */
+function cleanUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    return /^https?:$/.test(u.protocol) ? u.href.slice(0, 200) : '';
+  } catch {
+    return '';
+  }
+}
+
 /** The agent's lines for a country: the pages that worked most often, then most recently; at most `max`. A page on
- * the country's official domains says so. */
+ * the country's official domains says so. Task and title are quoted as untrusted data. */
 export function siteLines(list: SavedSite[] | undefined, country?: string, max = 8): string[] {
   return [...(list ?? [])]
     .sort((a, b) => b.successes - a.successes || b.lastAt.localeCompare(a.lastAt))
-    .slice(0, max)
-    .map(s => {
-      const what = s.task.replace(/\s+/g, ' ').slice(0, 100);
-      const title = s.title.replace(/\s+/g, ' ').slice(0, 80);
-      const official = isOfficialUrl(s.url, country) ? ', official site' : '';
-      return `- ${what}: ${s.url.slice(0, 200)}${title ? ` («${title}»)` : ''}${official}, worked ${s.successes}×`;
-    });
+    .flatMap(s => {
+      const url = cleanUrl(s.url);
+      if (!url) return [];
+      const what = quoted(s.task, 100) || '«Task»';
+      const title = quoted(s.title, 80);
+      const official = isOfficialUrl(url, country) ? ', official site' : '';
+      return [`- ${what}: ${url}${title ? ` (${title})` : ''}${official}, worked ${s.successes}×`];
+    })
+    .slice(0, max);
 }
 
 /** A country's text file: each site with its task, page, proof, steps, and how often it worked. */

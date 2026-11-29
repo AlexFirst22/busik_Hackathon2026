@@ -182,8 +182,11 @@ export function PlanCard({
   forms,
   answer,
   tall = false,
+  inline = false,
 }: {
   plan: Plan;
+  /** Drawn in the task view's scrolling column: no height of its own, and the outcome is the view's. */
+  inline?: boolean;
   /** The composer is folded: the steps may take more of the panel. */
   tall?: boolean;
   /** Open forms; each is drawn under its step, or at the end when its step is not in the plan. */
@@ -197,7 +200,7 @@ export function PlanCard({
   return (
     <section
       aria-label={t('plan.title')}
-      className={`mx-3 mb-3 flex ${tall ? 'max-h-[78vh]' : 'max-h-[60vh]'} flex-col gap-3 overflow-y-auto rounded-2xl border bg-nb-bg p-4 text-sm shadow-soft ${plan.finished ? 'border-nb-positive' : 'border-nb-border'}`}>
+      className={`flex ${inline ? '' : `mx-3 mb-3 ${tall ? 'max-h-[78vh]' : 'max-h-[60vh]'} overflow-y-auto`} flex-col gap-3 rounded-2xl border bg-nb-bg p-4 text-sm shadow-soft ${plan.finished ? 'border-nb-positive' : 'border-nb-border'}`}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold tracking-tight text-nb-fg">{t('plan.title')}</h2>
         <span className="shrink-0 rounded-full bg-nb-positive-faint px-2.5 py-0.5 text-xs font-semibold tabular-nums text-nb-positive-text dark:bg-nb-positive-soft">
@@ -254,7 +257,7 @@ export function PlanCard({
       {loose.map(f => (
         <StepForm key={f.id} prompt={f} answer={a => answer(f.id, a)} />
       ))}
-      {plan.finished === 'success' ? (
+      {plan.finished === 'success' && !inline ? (
         <div
           role="status"
           className="flex items-start gap-3 rounded-lg border border-nb-positive-soft bg-nb-positive-faint p-3">

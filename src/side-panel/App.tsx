@@ -17,7 +17,7 @@ import { voiceLanguage, voiceSetup } from '@src/ui/voice';
 import { transcribeAudio } from '@src/llm/transcribe';
 import { newId, putBlob } from '@src/store/conversations';
 import { INITIAL, isActive, reduce } from './state';
-import { Transcript } from './Transcript';
+import { TaskView } from './TaskView';
 import { HistoryDrawer } from './History';
 import { Cards, containsCardNumber } from './Cards';
 import { PlanCard } from './PlanCard';
@@ -387,23 +387,28 @@ export function App() {
         </div>
       ) : null}
       {!empty ? (
-        <Transcript
+        // The task view, not the chat's history: the latest task, its steps, what the agent does now, the outcome.
+        <TaskView
           entries={state.entries.filter(e => e.kind !== 'plan')}
           streaming={state.streaming}
           live={
             state.status === 'running' || state.status === 'awaiting_user'
-              ? { startedAt: state.startedAt, waiting: state.status === 'awaiting_user' }
+              ? { waiting: state.status === 'awaiting_user' }
               : undefined
           }
-          actions={
-            state.conversationId && client
-              ? {
-                  idle: !active,
-                  edit: (entryId, text) =>
-                    startRun({ type: 'edit', conversationId: state.conversationId!, entryId, text }),
-                  restart: entryId => startRun({ type: 'restart', conversationId: state.conversationId!, entryId }),
-                  retry: () => startRun({ type: 'retry', conversationId: state.conversationId! }),
-                }
+          plan={
+            plan ? (
+              <PlanCard
+                plan={plan}
+                inline
+                forms={state.prompts.filter(p => p.kind === 'form')}
+                answer={(promptId, answer) => client?.send({ type: 'answer', promptId, answer })}
+              />
+            ) : null
+          }
+          retry={
+            state.conversationId && client && !active
+              ? () => startRun({ type: 'retry', conversationId: state.conversationId! })
               : undefined
           }
         />
@@ -441,14 +446,6 @@ export function App() {
       <div role="status" aria-live="polite" className="sr-only">
         {t(`status.${state.status}`)}
       </div>
-      {plan ? (
-        <PlanCard
-          plan={plan}
-          tall={folded}
-          forms={state.prompts.filter(p => p.kind === 'form')}
-          answer={(promptId, answer) => client?.send({ type: 'answer', promptId, answer })}
-        />
-      ) : null}
       <Cards
         prompts={plan ? state.prompts.filter(p => p.kind !== 'form') : state.prompts}
         answer={(promptId, answer) => client?.send({ type: 'answer', promptId, answer })}

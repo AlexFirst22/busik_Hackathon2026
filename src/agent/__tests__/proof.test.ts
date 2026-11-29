@@ -130,5 +130,19 @@ describe('evidence helpers', () => {
     expect(looksLikeError('Ошибка сервера')).toBe(true);
     expect(looksLikeError('Elektronická rezervácia termínu')).toBe(false);
     expect(looksLikeError('Termíny 2026')).toBe(false);
+    expect(looksLikeError('HTTP 500 – Internal Server Error')).toBe(true);
+    expect(looksLikeError('Error 403')).toBe(true);
+    expect(looksLikeError('Stránka nebola nájdená | slovensko.sk')).toBe(true);
+    expect(looksLikeError('Сторінку не знайдено')).toBe(true);
+    expect(looksLikeError('Seite nicht gefunden')).toBe(true);
+  });
+
+  it('does not take pages about errors or invalid documents, or numbers, for error pages', () => {
+    expect(looksLikeError('Overenie neplatných dokladov – Ministerstvo vnútra SR')).toBe(false);
+    expect(looksLikeError('Časté chyby v žiadosti o pobyt')).toBe(false);
+    expect(looksLikeError('Formulár 401 – žiadosť o prechodný pobyt')).toBe(false);
+    expect(looksLikeError('Izba 500, Bratislava')).toBe(false);
+    expect(looksLikeError('Типичные ошибки при подаче')).toBe(false);
+    expect(looksLikeError('Chýba vám doklad?')).toBe(false);
   });
 });

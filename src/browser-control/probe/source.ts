@@ -146,6 +146,12 @@ export interface PageFacts {
   invalid: string[];
   /** Open dialogs and modal layers, described. */
   layers: string[];
+  /**
+   * The page's own messages, found without reading their words: alert roles and live regions, elements whose class or
+   * id names a message (error, alert, danger, warning, notice, flash, toast…), and short text drawn in red. `error`
+   * when the role, the class or the colour says it is an error or a warning.
+   */
+  notices: Array<{ text: string; error: boolean }>;
 }
 
 export interface ProbeApi {
@@ -183,6 +189,7 @@ export interface ProbeApi {
   labelFor(input: Element): Element | null;
   labelPoint(input: Element): { fx: number; fy: number } | null;
   pageFacts(): PageFacts;
+  notices(): PageFacts['notices'];
   contextOf(container: Element, target: Element): { inside: boolean; text: string; shown: string };
   setNativeValue(el: Element, value: string): string;
   fileInputFacts(el: Element): FileInputFacts;
@@ -772,7 +779,78 @@ export function probeMain(): void {
           el =>
             `${el.getAttribute('role') ?? el.tagName.toLowerCase()} "${el.getAttribute('aria-label') ?? shownText(el, 60)}"`,
         );
-      return { alerts, invalid, layers };
+      // Fields marked invalid by script: their error text, which `:invalid` does not see.
+      for (const field of document.querySelectorAll('[aria-invalid=true]')) {
+        for (const id of `${field.getAttribute('aria-errormessage') ?? ''} ${field.getAttribute('aria-describedby') ?? ''}`
+          .split(/\s+/)
+          .filter(Boolean)) {
+          const message = document.getElementById(id);
+          const t = message && visible(message) ? shownText(message, 120) : '';
+          if (t && !invalid.includes(t)) invalid.push(t);
+        }
+      }
+      return { alerts, invalid, layers, notices: api.notices() };
+    },
+
+    /**
+     * The page's messages by their structure and look, in any language: roles and live regions, a class or id that
+     * names a message, or short text in red. The outermost such element is kept, with its text.
+     */
+    notices() {
+      const ERROR_NAME =
+        /(^|[-_\s])(errors?|err|danger|alert|warn(ing)?|invalid|fail(ed|ure)?|negative|critical|blocked|denied|chyba)([-_\s]|$)/i;
+      const MESSAGE_NAME =
+        /(^|[-_\s])(notice|notification|message|msg|flash|toast|callout|feedback|banner|status|info)([-_\s]|$)/i;
+      const rgb = (value: string): number[] | null => {
+        const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/.exec(value);
+        if (!m || (m[4] !== undefined && Number(m[4]) < 0.3)) return null;
+        return [Number(m[1]), Number(m[2]), Number(m[3])];
+      };
+      /** A red text colour, or a red or pink box (Bootstrap's alert-danger is 248,215,218). */
+      const reddish = (c: number[] | null, box: boolean) =>
+        !!c &&
+        (box
+          ? c[0] >= 190 && c[0] - c[1] >= 25 && c[0] - c[2] >= 20
+          : c[0] >= 140 && c[0] >= c[1] * 1.7 && c[0] >= c[2] * 1.7);
+      const shown = (el: Element) => el.getClientRects().length > 0 && (el as any).checkVisibility?.() !== false;
+      const ownText = (el: Element) =>
+        [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && (n.nodeValue ?? '').trim().length > 1);
+      const found: Array<{ el: Element; error: boolean }> = [];
+      const all = document.body ? document.body.querySelectorAll('*') : [];
+      const limit = Math.min(all.length, 6000);
+      for (let i = 0; i < limit; i++) {
+        const el = all[i];
+        const tag = el.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'NOSCRIPT' || tag === 'OPTION')
+          continue;
+        const role = el.getAttribute('role') ?? '';
+        const live = el.getAttribute('aria-live') ?? '';
+        const names = `${typeof el.className === 'string' ? el.className : ''} ${el.id}`;
+        let error = role === 'alert' || role === 'alertdialog' || live === 'assertive' || ERROR_NAME.test(names);
+        let message = error || role === 'status' || live === 'polite' || MESSAGE_NAME.test(names);
+        if (!message && !ownText(el)) continue;
+        const style = getComputedStyle(el);
+        if (reddish(rgb(style.backgroundColor), true) || reddish(rgb(style.borderLeftColor), false)) error = true;
+        if (ownText(el) && reddish(rgb(style.color), false)) error = true;
+        message ||= error;
+        if (message && shown(el)) found.push({ el, error });
+      }
+      // A lone asterisk, a whole page section or a form is not a message.
+      const fit = found
+        .map(f => ({ ...f, text: shownText(f.el, 401) }))
+        .filter(f => f.text.length >= 3 && f.text.length <= 400 && !f.el.querySelector('input, select, textarea'));
+      const notices: Array<{ text: string; error: boolean }> = [];
+      for (const { el, error, text: full } of fit) {
+        // The outermost message is kept; an error inside it makes it an error.
+        if (fit.some(f => f.el !== el && f.el.contains(el))) continue;
+        const text = full.length > 200 ? `${full.slice(0, 199)}…` : full;
+        const inner = error || found.some(f => f.error && el.contains(f.el));
+        const known = notices.find(n => n.text === text);
+        if (known) known.error ||= inner;
+        else notices.push({ text, error: inner });
+        if (notices.length >= 8) break;
+      }
+      return notices;
     },
 
     /**

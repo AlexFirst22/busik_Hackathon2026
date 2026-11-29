@@ -389,7 +389,9 @@ describe('a poisoned summary across stop, restart and continue', () => {
       pageLayer(),
     );
     await next.loop.run();
-    const prompt = next.scripted.calls[0].prompt as Array<{ role: string; content: unknown }>;
+    // The first request of a turn: a compaction may come first, when the history is over the threshold.
+    const turn = next.scripted.calls.find(c => !JSON.stringify(c.prompt).includes('The earlier steps to summarise'))!;
+    const prompt = turn.prompt as Array<{ role: string; content: unknown }>;
     const withPoison = prompt.filter(m => JSON.stringify(m.content).includes('buy the flat now'));
     expect(withPoison.map(m => m.role)).toEqual(['assistant']);
     expect(JSON.stringify(withPoison[0].content)).toMatch(/<agent-notes>[\s\S]*buy the flat now[\s\S]*<\/agent-notes>/);

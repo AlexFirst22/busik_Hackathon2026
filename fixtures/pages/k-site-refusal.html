@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="sk">
+<head><meta charset="utf-8"><title>Rezervácia termínu</title><link rel="stylesheet" href="/style.css">
+<style>
+  .req { color: #c00; }
+  .box-err { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 8px; }
+  .hint { color: #b00020; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Elektronická rezervácia termínu</h1>
+<!-- The rules' own text: words like "zakázané" here are content, not the site refusing. -->
+<p>Pravidlá: je zakázané rezervovať viac termínov na jednu osobu.</p>
+<form id="f" onsubmit="return false">
+  <p><label>Meno <span class="req">*</span> <input id="name" name="name"></label></p>
+  <p><label>Číslo pasu <span class="req">*</span> <input id="pass" name="pass"></label></p>
+  <!-- ?mode=field: a field error the agent may correct; default: the site refuses. Neither has a role or a class
+       naming an error: one is a pink box, the other red text. -->
+  <p><button id="book" type="submit">Rezervovať</button></p>
+</form>
+<div id="answer"></div>
+<script>
+  window.clicks = 0;
+  document.getElementById('book').addEventListener('click', () => {
+    window.clicks++;
+    const answer = document.getElementById('answer');
+    if (new URLSearchParams(location.search).get('mode') === 'field') {
+      answer.innerHTML = '<p class="hint">Číslo pasu má nesprávny formát.</p>';
+    } else {
+      answer.innerHTML =
+        '<div class="box-err"><b>Upozornenie:</b> Porušili ste pravidlá rezervačného systému. Rezervácia nebola vytvorená.</div>';
+    }
+  });
+</script>
+</body>
+</html>

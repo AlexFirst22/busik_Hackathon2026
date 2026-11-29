@@ -51,7 +51,7 @@ export function elapsed(ms: number): string {
 }
 
 /** The current time, every second while `live`. */
-function useNow(live: boolean): number {
+export function useNow(live: boolean): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!live) return;
