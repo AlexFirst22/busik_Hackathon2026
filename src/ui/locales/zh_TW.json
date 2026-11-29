@@ -474,7 +474,7 @@
   "radar.save": "新增",
   "radar.urgent": "{count} 個期限臨近",
   "radar.expires": "«{title}» 即將過期",
-  "radar.expiryPrompt": "我的證件«{title}»有效期至 {date}。我住在 {country}。請在官方網站上查清如何按時續辦：在哪裡辦、需要哪些材料、費用和辦理時間。列出清單；如果可以線上預約，幫我預約。",
+  "radar.expiryPrompt": "我的證件«{title}»有效期至 {date}。我住在 {country}。只需找到續辦這份證件的官方頁面或線上服務並開啟它。不要做其他任何事：不列清單，不查費用、材料或辦理時間，不預約，不涉及其他內容。頁面開啟後即結束。",
   "radar.eventPrompt": "«{title}»在 {date}{place}。我住在 {country}。請幫我做好準備：在官方網站上查清需要什麼（材料、費用、去哪裡辦理），列出清單，並完成可以線上辦理的部分。提交任何內容前先問我。",
   "form.title": "第 {step} 步：您的資料",
   "form.fromProfile": "已儲存",

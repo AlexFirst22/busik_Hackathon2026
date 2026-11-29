@@ -126,7 +126,7 @@ export const ADD_EVENT_TOOL: AgentTool = {
       date: { type: 'string', description: 'YYYY-MM-DD' },
       time: { type: 'string', description: 'HH:MM' },
       place: { type: 'string' },
-      note: { type: 'string', description: 'What the user must bring or do' },
+      note: { type: 'string', description: 'To bring or do' },
     },
     required: ['title', 'date'],
     additionalProperties: false,

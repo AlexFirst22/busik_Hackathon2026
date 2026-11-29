@@ -474,7 +474,7 @@
   "radar.save": "Add",
   "radar.urgent": "{count} deadlines soon",
   "radar.expires": "«{title}» expires",
-  "radar.expiryPrompt": "My document «{title}» is valid until {date}. I live in {country}. Find on the official sites what I need to renew it in time: where, which documents, fees and how long it takes. Make a checklist, and if an appointment can be booked online, help me book it.",
+  "radar.expiryPrompt": "My document «{title}» is valid until {date}. I live in {country}. Find only the official page or online service where this document is renewed, and open it. Do nothing else: no checklist, no research on fees, documents or processing times, no booking, no other topics. When the page is open, finish.",
   "radar.eventPrompt": "«{title}» is on {date}{place}. I live in {country}. Help me get ready for it: find on the official sites what I need (documents, fees, where to go), make a checklist, and do what can be done online. Ask me before you submit anything.",
   "form.title": "Step {step}: your data",
   "form.fromProfile": "saved",
