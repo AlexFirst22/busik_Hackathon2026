@@ -187,7 +187,7 @@
     {
       "iso_code": "SK",
       "name_en": "Slovakia",
-      "central_portals": [],
+      "central_portals": ["https://portal.minv.sk/wps/portal/domov/ecu/ecu_elektronicke_sluzby/ECU-VYSYS"],
       "has_dedicated_gov_tld": true,
       "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.sk|minv\\.sk)$"
     },

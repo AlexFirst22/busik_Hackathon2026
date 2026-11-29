@@ -22,7 +22,9 @@ describe('official sites', () => {
       'minv.sk',
     ]);
     expect(domainsOf('^([a-z0-9-]+\\.)*gv\\.at$')).toEqual(['gv.at']);
-    expect(officialSites('sk')?.portals).toEqual([]);
+    expect(officialSites('sk')?.portals).toEqual([
+      'https://portal.minv.sk/wps/portal/domov/ecu/ecu_elektronicke_sluzby/ECU-VYSYS',
+    ]);
     expect(officialSites('sk')?.domains).toEqual(['gov.sk', 'minv.sk']);
     expect(officialSites('US')).toBeUndefined();
   });

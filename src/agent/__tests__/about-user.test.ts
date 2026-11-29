@@ -32,7 +32,9 @@ describe('where the agent looks', () => {
     const section = whereToLookSection('SK', 'UA', true)!;
     expect(section).toContain('## Where to look, in this order');
     expect(section).toContain('1. The sites that worked before in SK');
-    expect(section).toContain("2. Slovakia's government's sites, on gov.sk, minv.sk: prefer pages there.");
+    expect(section).toContain(
+      "2. Slovakia's official portals: https://portal.minv.sk/wps/portal/domov/ecu/ecu_elektronicke_sluzby/ECU-VYSYS. Its government's sites are on gov.sk, minv.sk",
+    );
     expect(section).toContain('3. Only when those do not have it: other sites on .sk');
     expect(section).toContain(
       'For documents from home (Ukraine): https://diia.gov.ua, https://www.kmu.gov.ua; official domains gov.ua.',
@@ -47,6 +49,12 @@ describe('where the agent looks', () => {
     expect(us).toContain('no list of its portals is kept');
     expect(us).toContain('other sites on .us');
     expect(whereToLookSection(undefined, 'UA', false)).toBeNull();
+  });
+
+  it('names the foreign police’s booking system for a user in Slovakia only', () => {
+    const url = 'https://portal.minv.sk/wps/portal/domov/ecu/ecu_elektronicke_sluzby/ECU-VYSYS';
+    expect(whereToLookSection('SK', 'UA', false)).toContain(url);
+    expect(whereToLookSection('DE', 'SK', false)).not.toContain('Known services');
   });
 
   it('is in the agent’s prompt after the countries', () => {

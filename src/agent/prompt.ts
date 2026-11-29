@@ -178,6 +178,16 @@ export function aboutUserSection(about?: PromptOptions['aboutUser']): string | n
 }
 
 /**
+ * Services the agent opens straight away, without searching, by the country the user is in. Only addresses checked by
+ * hand, without the portal's session suffix (`/!ut/p/…`), which does not last.
+ */
+const KNOWN_SERVICES: Record<string, string[]> = {
+  SK: [
+    'Foreign police (stay of foreigners: residence permits, tolerated stay and its confirmation): for renewing or extending one, or booking an appointment, navigate first to https://portal.minv.sk/wps/portal/domov/ecu/ecu_elektronicke_sluzby/ECU-VYSYS (the Ministry of Interior’s booking system, with the other electronic services for foreigners in its menu). Do not use a web search to find it. Its "Continue" button agrees to the reservation rules: ask the user before pressing it.',
+  ],
+};
+
+/**
  * Where the agent looks for a site, in order: the pages that worked before (when there are any), the country's
  * official portals and domains (official-sites.json), and only then other sites on the country's domain. The native
  * country's official sites are for documents from home. None when the country the user is in is not known.
@@ -207,6 +217,9 @@ export function whereToLookSection(
     '## Where to look, in this order',
     '',
     ...steps.map((step, i) => `${i + 1}. ${step}`),
+    ...(KNOWN_SERVICES[current]
+      ? ['', 'Known services, go to them directly:', ...KNOWN_SERVICES[current].map(s => `- ${s}`)]
+      : []),
     ...(home
       ? [
           '',
