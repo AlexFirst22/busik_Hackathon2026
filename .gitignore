@@ -14,3 +14,4 @@ coverage
 .migra-perun
 # Measurement runs write raw data here
 fixtures/.results
+dist.zip
