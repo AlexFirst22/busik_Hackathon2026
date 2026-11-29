@@ -115,7 +115,7 @@ export function WalletDrawer({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Content className="fixed inset-0 flex flex-col gap-3 overflow-y-auto bg-nb-canvas p-4 text-sm focus:outline-none">
+        <Dialog.Content className="nb-panel fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto p-4 text-sm focus:outline-none">
           <div className="flex items-center gap-2 pl-1">
             <Dialog.Title className="flex-1 text-2xl font-semibold tracking-tight">{t('wallet.title')}</Dialog.Title>
             <Dialog.Close

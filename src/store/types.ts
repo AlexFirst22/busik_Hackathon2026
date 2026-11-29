@@ -171,6 +171,18 @@ export interface Conversation {
   tabs: number[];
   /** The last run's status, for History's badge. */
   status: RunStatus;
+  /** What the last task came to, in a line, for Recent tasks. */
+  card?: TaskCard;
+}
+
+/** A finished task in brief: how it ended, its answer's first line, the site it worked on, its files and dates. */
+export interface TaskCard {
+  outcome: 'success' | 'partial' | 'failed' | 'answer' | 'stopped';
+  line: string;
+  site?: string;
+  files: string[];
+  dates: number;
+  at: string;
 }
 
 export interface QueuedMessage {

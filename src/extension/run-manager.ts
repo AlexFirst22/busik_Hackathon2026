@@ -7,6 +7,7 @@ import type { CaughtFile, Session, UserStepDetails } from '@src/browser-control'
 import { agentSystemPrompt } from '@src/agent/prompt';
 import { toolsForRun } from '@src/agent/tools';
 import { planDisplay, toDisplay } from '@src/agent/display';
+import { taskCard } from '@src/ui/task';
 import { checkForm, checkPlan, finishPlan, planLine, SECRET_TYPES } from '@src/agent/migrant';
 import type { PlanData } from '@src/agent/migrant';
 import { FIELD_KEY, profileStorage, profileValue, saveToProfile } from '@src/store/profile';
@@ -736,12 +737,23 @@ export class RunManager {
       .catch(() => undefined);
   }
 
+  /** What the task came to, in a line, kept on the conversation for Recent tasks. */
+  async #saveCard(conversationId: string, status: RunStatus): Promise<void> {
+    try {
+      const card = taskCard(toDisplay(await activeBranch(conversationId)), status);
+      await updateConversation(conversationId, { card });
+    } catch (error) {
+      console.error('[history] card not kept', error);
+    }
+  }
+
   async #history(connection: PanelConnection, query?: string): Promise<void> {
     const items = (await listConversations(query)).map(c => ({
       id: c.id,
       title: c.title,
       updatedAt: c.updatedAt,
       status: c.status,
+      ...(c.card ? { card: c.card } : {}),
       agentTabs: 0,
       tabs: [] as number[],
     }));
@@ -1878,6 +1890,7 @@ export class RunManager {
           await new RunWriter(conversationId, runId).appNote(STOPPED_NOTE);
         }
         await this.#setStatus(record, end.status, end.reason);
+        await this.#saveCard(conversationId, end.status);
         if (end.status !== 'stopped' && !(await this.#inView(conversationId))) {
           await notifyFinished(conversationId, end.outcome === 'success', (await this.scope.tabsOf(conversationId))[0]);
         }

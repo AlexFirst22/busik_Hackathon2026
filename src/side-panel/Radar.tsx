@@ -26,6 +26,20 @@ export function expiryTask(doc: WalletDoc, country?: string): { title: string; p
   };
 }
 
+/**
+ * The task of a date that came without one (the agent's add_event, a date the user added): get ready for it on the
+ * official sites, in the user's country. Every item on the radar can so be started with Do it now.
+ */
+export function eventTask(event: Pick<RadarEvent, 'title' | 'date' | 'time' | 'place'>, country?: string): string {
+  const when = event.time ? `${event.date} ${event.time}` : event.date;
+  return t('radar.eventPrompt', {
+    title: event.title,
+    date: when,
+    place: event.place ? `, ${event.place}` : '',
+    country: country || 'Slovakia',
+  });
+}
+
 /** The radar's items, live from the wallet and the stored events. */
 export function useRadar(today = new Date()): RadarItem[] {
   const docs = useStorage(walletStorage, NO_DOCS);
@@ -33,7 +47,9 @@ export function useRadar(today = new Date()): RadarItem[] {
   const profile = useStorage(profileStorage, {});
   const code = countryCode(profile.current_country?.value);
   const country = code ? countryName(code, 'en') : profile.current_country?.value;
-  return radarItems(docs, events, today, doc => expiryTask(doc, country));
+  return radarItems(docs, events, today, doc => expiryTask(doc, country)).map(item =>
+    item.prompt ? item : { ...item, prompt: eventTask(item, country) },
+  );
 }
 
 /** Overdue and within 30 days: the number on the header's calendar button. */
@@ -82,7 +98,7 @@ export function RadarDrawer({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Content className="fixed inset-0 flex flex-col gap-3 overflow-y-auto bg-nb-canvas p-4 text-sm focus:outline-none">
+        <Dialog.Content className="nb-panel fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto p-4 text-sm focus:outline-none">
           <div className="flex items-center gap-2 pl-1">
             <Dialog.Title className="flex-1 text-2xl font-semibold tracking-tight">{t('radar.title')}</Dialog.Title>
             <Dialog.Close

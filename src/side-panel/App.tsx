@@ -32,7 +32,14 @@ import { installTestHook } from './test-hook';
 import type { SavedShortcut } from '@src/store/shortcuts';
 import { useShortcuts } from '@src/ui/shortcuts';
 import { AutoNotice } from '@src/ui/auto-notice';
-import { CalendarIcon, HistoryIcon, LogoMark, NewChatIcon, SettingsIcon, WalletIcon } from '@src/ui/icons';
+import {
+  CalendarColorIcon,
+  ExplainColorIcon,
+  HistoryColorIcon,
+  NewChatColorIcon,
+  SettingsColorIcon,
+  WalletColorIcon,
+} from '@src/ui/color-icons';
 import { WalletDrawer } from './Wallet';
 import { RadarDrawer, urgentCount, useRadar } from './Radar';
 
@@ -375,22 +382,19 @@ export function App() {
   const empty = !state.entries.length && !state.streaming;
 
   return (
-    <div className={`flex h-full flex-col${empty && state.loaded ? ' nb-start' : ''}`}>
+    <div className="nb-panel flex h-full flex-col">
       {/* The header has no field of its own, so it is part of the panel; a line under it only above a conversation. */}
       <header
-        className={`flex items-center gap-1 border-b px-2 py-1.5 ${empty && state.loaded ? 'border-transparent' : 'border-nb-border/60'}`}>
-        <span className="ml-1 flex shrink-0">
-          <LogoMark size={40} />
-        </span>
-        {/* The title is for screen readers only; the header shows the mark and three buttons. */}
+        className={`nb-glass flex items-center gap-1 border-b px-2 py-1.5 ${empty && state.loaded ? 'border-transparent' : 'border-nb-border/60'}`}>
+        {/* Chrome's own bar above the panel shows the extension's icon and name: the header shows only its buttons. */}
         <h1 className="sr-only">{conversation?.title || t('panel.newChat')}</h1>
         <span className="flex-1" />
-        <IconButton label={t('wallet.title')} onClick={() => setWalletOpen(true)}>
-          <WalletIcon size={32} />
+        <IconButton label={t('wallet.title')} onClick={() => setWalletOpen(o => !o)}>
+          <WalletColorIcon size={34} />
         </IconButton>
         <span className="relative flex">
-          <IconButton label={t('radar.title')} onClick={() => setRadarOpen(true)}>
-            <CalendarIcon size={32} />
+          <IconButton label={t('radar.title')} onClick={() => setRadarOpen(o => !o)}>
+            <CalendarColorIcon size={34} />
           </IconButton>
           {urgent ? (
             <span
@@ -401,18 +405,18 @@ export function App() {
           ) : null}
         </span>
         <IconButton label={t('panel.newChat')} onClick={() => newChat(confirmNewChat)}>
-          <NewChatIcon size={32} />
+          <NewChatColorIcon size={34} />
         </IconButton>
         {/* Recent tasks opens once the conversation in this tab stops; other tabs' panels are free. */}
         <IconButton
           label={t('history.title')}
           title={active ? t('history.busy') : undefined}
           disabled={active}
-          onClick={() => setHistoryOpen(true)}>
-          <HistoryIcon size={32} />
+          onClick={() => setHistoryOpen(o => !o)}>
+          <HistoryColorIcon size={34} />
         </IconButton>
         <IconButton label={t('panel.settings')} onClick={() => void chrome.runtime.openOptionsPage()}>
-          <SettingsIcon size={32} />
+          <SettingsColorIcon size={34} />
         </IconButton>
       </header>
       {confirmNewChat ? (
@@ -530,6 +534,19 @@ export function App() {
       />
       {folded ? <ComposerBar active={active} onOpen={() => plan && setOpenedFor(plan.id)} onStop={stop} /> : null}
       {planning && !folded ? <FoldComposer onFold={() => setOpenedFor(null)} /> : null}
+      {/* Explain this page: the page in the user's own words, while no task runs. Nothing is filled in or sent. */}
+      {!active && model ? (
+        <div className="flex px-3 pb-1.5">
+          <button
+            type="button"
+            title={t('panel.explainText')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-nb-border bg-nb-bg px-3 py-1.5 text-xs font-medium text-nb-fg shadow-sm transition-colors hover:bg-nb-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent"
+            onClick={() => sendMessage(t('panel.explainText'))}>
+            <ExplainColorIcon size={18} />
+            {t('panel.explain')}
+          </button>
+        </div>
+      ) : null}
       {/* Folded, the composer stays mounted, so a draft, its files and quotes are kept. */}
       <div className={folded ? 'hidden' : 'contents'}>
         <Composer
@@ -645,7 +662,7 @@ function IconButton({
       title={title ?? label}
       aria-label={label}
       disabled={disabled}
-      className="flex size-14 items-center justify-center rounded-xl text-nb-muted transition-colors hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-nb-muted"
+      className="flex size-14 items-center justify-center rounded-xl transition-transform hover:-translate-y-0.5 hover:scale-105 hover:bg-nb-surface/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent active:scale-95 disabled:cursor-default disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:scale-100 disabled:hover:bg-transparent"
       onClick={onClick}>
       {children}
     </button>

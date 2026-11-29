@@ -5,11 +5,12 @@ import { domainsOf, isOfficialUrl, officialSites } from '../official-sites';
 import { siteLines, addSite } from '../sites';
 
 describe('official sites', () => {
-  it('has the EU-27 and Ukraine, each with a portal and a pattern that compiles', () => {
+  it('has the EU-27 and Ukraine, each with official domains in a pattern that compiles', () => {
     expect(data.countries).toHaveLength(28);
     for (const c of data.countries) {
       expect(COUNTRY_CODES).toContain(c.iso_code);
-      expect(c.central_portals.length).toBeGreaterThan(0);
+      // A portal may be left out (Slovakia's slovensko.sk needs an eID); the domains are always there.
+      expect(domainsOf(c.domain_regex).length).toBeGreaterThan(0);
       expect(() => new RegExp(c.domain_regex)).not.toThrow();
     }
   });
@@ -21,13 +22,15 @@ describe('official sites', () => {
       'minv.sk',
     ]);
     expect(domainsOf('^([a-z0-9-]+\\.)*gv\\.at$')).toEqual(['gv.at']);
-    expect(officialSites('sk')?.portals).toEqual(['https://www.slovensko.sk']);
+    expect(officialSites('sk')?.portals).toEqual([]);
+    expect(officialSites('sk')?.domains).toEqual(['gov.sk', 'minv.sk']);
     expect(officialSites('US')).toBeUndefined();
   });
 
   it('tells an official address from a look-alike', () => {
     expect(isOfficialUrl('https://portal.minv.sk/rezervacia', 'SK')).toBe(true);
-    expect(isOfficialUrl('https://www.slovensko.sk/', 'SK')).toBe(true);
+    expect(isOfficialUrl('https://www.slovensko.sk/', 'SK')).toBe(false);
+    expect(isOfficialUrl('https://portal.minv.sk/', 'SK')).toBe(true);
     expect(isOfficialUrl('https://minv.sk.example.com/', 'SK')).toBe(false);
     expect(isOfficialUrl('https://www.profesia.sk/', 'SK')).toBe(false);
     expect(isOfficialUrl('https://diia.gov.ua/', 'UA')).toBe(true);

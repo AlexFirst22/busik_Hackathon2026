@@ -56,6 +56,17 @@ export function officialSites(code: string | undefined): OfficialSites | undefin
   return code ? BY_CODE.get(code.toUpperCase()) : undefined;
 }
 
+/** Whether an address is on the official domains of any country on the list. */
+export function isOfficialAnywhere(url: string): boolean {
+  let host = '';
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  return [...BY_CODE.values()].some(c => c.pattern.test(host));
+}
+
 /** Whether an address is on one of a country's official domains. */
 export function isOfficialUrl(url: string, code: string | undefined): boolean {
   const sites = officialSites(code);

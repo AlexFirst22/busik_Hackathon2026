@@ -5,7 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useState } from 'react';
 import type { ConversationSummary } from '@src/ui/protocol';
 import { currentLanguage, t } from '@src/ui/i18n';
-import { CloseIcon, DownloadIcon, PencilIcon, TrashIcon } from '@src/ui/icons';
+import { CalendarIcon, CloseIcon, DownloadIcon, FileIcon, PencilIcon, TrashIcon } from '@src/ui/icons';
 
 export function HistoryDrawer({
   open,
@@ -47,7 +47,7 @@ export function HistoryDrawer({
             e.preventDefault();
             (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[type="search"]')?.focus();
           }}
-          className="fixed inset-0 flex flex-col gap-3 bg-nb-canvas px-4 pb-3 pt-4 focus:outline-none">
+          className="nb-panel fixed inset-0 z-50 flex flex-col gap-3 px-4 pb-3 pt-4 focus:outline-none">
           <div className="flex items-center gap-2 pl-1">
             <Dialog.Title className="flex-1 text-2xl font-semibold tracking-tight">{t('history.heading')}</Dialog.Title>
             <Dialog.Close
@@ -91,6 +91,23 @@ function statusClass(status: ConversationSummary['status']): string {
   if (status === 'running') return 'text-nb-link';
   if (status === 'awaiting_user' || status === 'interrupted') return 'text-nb-warning-text';
   return '';
+}
+
+/** The colour of a task's outcome: green done, amber partly, red not done, gray otherwise. */
+function dotClass(outcome: NonNullable<ConversationSummary['card']>['outcome'] | undefined): string {
+  if (outcome === 'success') return 'bg-nb-positive';
+  if (outcome === 'partial') return 'bg-nb-warning';
+  if (outcome === 'failed') return 'bg-nb-danger';
+  return 'bg-nb-border';
+}
+
+/** When it last changed, short: the time today, else the day. */
+function when(iso: string): string {
+  const date = new Date(iso);
+  const language = currentLanguage().replace('_', '-');
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString(language, { day: 'numeric', month: 'short' });
 }
 
 /** The day a conversation last changed, in the UI language: "October 6, 2026", "2026年10月6日". */
@@ -174,11 +191,46 @@ function HistoryRow({
         title={new Date(item.updatedAt).toLocaleString()}
         aria-current={current || undefined}
         onClick={onOpen}>
-        <span className="w-full truncate text-[15px] text-nb-fg">{item.title || t('history.untitled')}</span>
-        <span className="text-[13px] text-nb-muted">
-          {day(item.updatedAt)}
-          {status ? <span className={statusClass(item.status)}> · {status}</span> : null}
+        <span className="flex w-full items-center gap-2">
+          <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotClass(item.card?.outcome)}`} />
+          <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-nb-fg">
+            {item.title || t('history.untitled')}
+          </span>
+          <span className="shrink-0 text-xs text-nb-muted" title={day(item.updatedAt)}>
+            {when(item.updatedAt)}
+          </span>
         </span>
+        {item.card?.line ? (
+          <span className="line-clamp-2 text-[13px] leading-snug text-nb-muted">{item.card.line}</span>
+        ) : null}
+        {item.card && (item.card.site || item.card.files.length || item.card.dates || status) ? (
+          <span className="flex flex-wrap gap-1.5 pt-0.5">
+            {status ? (
+              <span className={`rounded-full bg-nb-surface px-2 py-0.5 text-[11px] ${statusClass(item.status)}`}>
+                {status}
+              </span>
+            ) : null}
+            {item.card.site ? (
+              <span className="rounded-full bg-nb-surface px-2 py-0.5 text-[11px] text-nb-muted">{item.card.site}</span>
+            ) : null}
+            {item.card.files.map(name => (
+              <span
+                key={name}
+                className="inline-flex max-w-48 items-center gap-1 rounded-full bg-nb-surface px-2 py-0.5 text-[11px] text-nb-muted">
+                <FileIcon size={11} />
+                <span className="truncate">{name}</span>
+              </span>
+            ))}
+            {item.card.dates ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-nb-positive-faint px-2 py-0.5 text-[11px] text-nb-positive-text dark:bg-nb-positive-soft">
+                <CalendarIcon size={11} />
+                {t('history.dates', { count: item.card.dates })}
+              </span>
+            ) : null}
+          </span>
+        ) : status ? (
+          <span className={`text-[13px] ${statusClass(item.status)}`}>{status}</span>
+        ) : null}
       </button>
       {confirming && item.agentTabs > 0 && agentTabsOnEnd === 'ask' ? (
         // Ending a conversation asks once whether to close the tabs the agent opened.

@@ -8,12 +8,12 @@
  * component follows. Values are SDS's light tokens, and its dark ones under .dark.
  */
 :root {
-  --nb-canvas: 255 255 255; /* background-default-default */
+  --nb-canvas: 248 247 243; /* paper */
   --nb-bg: 255 255 255;
   --nb-fg: 30 30 30; /* text-default-default #1e1e1e */
   --nb-muted: 117 117 117; /* text-default-secondary #757575 */
-  --nb-border: 217 217 217; /* border-default-default #d9d9d9 */
-  --nb-surface: 245 245 245; /* background-default-secondary #f5f5f5 */
+  --nb-border: 222 220 212; /* paper's edge */
+  --nb-surface: 241 240 235; /* paper, a shade darker */
   --nb-accent: 44 44 44; /* background-brand-default #2c2c2c */
   --nb-accent-strong: 30 30 30; /* brand-900 */
   --nb-on-accent: 245 245 245; /* text-brand-on-brand */
@@ -26,6 +26,10 @@
   --nb-link: 44 44 44;
   --nb-auto: 151 81 2; /* text-warning-secondary */
   --nb-shadow: 0 0 0;
+  /* The logo's ink and its stamp: the panel's glow and its dotted paper. */
+  --nb-ink: 46 134 222;
+  --nb-teal: 23 162 184;
+  --nb-dots: 30 30 30;
   /* States, and the colours of step numbers. */
   --nb-positive: 20 174 92; /* green-500 */
   --nb-positive-strong: 0 153 81; /* green-600 */
@@ -44,12 +48,12 @@
 }
 
 .dark {
-  --nb-canvas: 30 30 30; /* gray-900 */
-  --nb-bg: 44 44 44; /* gray-800 */
+  --nb-canvas: 20 24 31; /* ink */
+  --nb-bg: 30 36 46; /* ink, a card */
   --nb-fg: 255 255 255;
-  --nb-muted: 179 179 179;
-  --nb-border: 68 68 68; /* gray-600 */
-  --nb-surface: 56 56 56; /* gray-700 */
+  --nb-muted: 168 178 192;
+  --nb-border: 52 61 75; /* ink's edge */
+  --nb-surface: 40 47 59; /* ink, a field */
   --nb-accent: 245 245 245; /* brand-100 */
   --nb-accent-strong: 255 255 255;
   --nb-on-accent: 30 30 30;
@@ -61,6 +65,9 @@
   --nb-link: 245 245 245;
   --nb-auto: 255 241 194;
   --nb-shadow: 0 0 0;
+  --nb-ink: 76 154 232;
+  --nb-teal: 45 190 205;
+  --nb-dots: 255 255 255;
   --nb-positive: 0 128 67; /* green-700 */
   --nb-positive-strong: 20 174 92;
   --nb-positive-soft: 2 84 45;
@@ -108,9 +115,27 @@ h3 {
   background: rgb(var(--nb-surface));
 }
 
-/* The panel's new-chat page: plain white, as the rest of the panel. */
-.nb-start {
-  background: rgb(var(--nb-canvas));
+/*
+ * The panel: paper or ink, not a flat colour. A teal glow under the header, a green one at the foot (the logo's tick),
+ * and a faint dot grid, as on squared paper. Fixed, so the content scrolls over it.
+ */
+.nb-panel {
+  background-color: rgb(var(--nb-canvas));
+  background-image:
+    radial-gradient(120% 60% at 0% 0%, rgb(var(--nb-teal) / 0.14), transparent 60%),
+    radial-gradient(90% 50% at 100% 100%, rgb(var(--nb-positive) / 0.1), transparent 65%),
+    radial-gradient(rgb(var(--nb-dots) / 0.06) 1px, transparent 1.2px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    18px 18px;
+  background-attachment: fixed;
+}
+
+/* Over the panel's background: the header, a little glassy, so the glow shows through. */
+.nb-glass {
+  background: rgb(var(--nb-canvas) / 0.72);
+  backdrop-filter: blur(10px);
 }
 
 /* The settings page's field: the secondary background, so white cards stand out. */
@@ -198,46 +223,6 @@ h3 {
 
 /* The welcome page: the paper plane's route as moving dashes, drifting clouds, the destination's pulse, and the
    content rising into place. The reduced-motion rule above stills them all. */
-@keyframes mp-route {
-  to {
-    stroke-dashoffset: -28;
-  }
-}
-.mp-route {
-  animation: mp-route 0.9s linear infinite;
-}
-@keyframes mp-cloud {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(18px);
-  }
-}
-.mp-cloud {
-  animation: mp-cloud 9s ease-in-out infinite;
-}
-.mp-cloud-slow {
-  animation-duration: 14s;
-  animation-direction: reverse;
-}
-@keyframes mp-pulse {
-  0%,
-  100% {
-    transform: scale(0.85);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.25);
-    opacity: 0.35;
-  }
-}
-.mp-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mp-pulse 2.4s ease-in-out infinite;
-}
 @keyframes mp-rise {
   from {
     opacity: 0;
@@ -250,4 +235,85 @@ h3 {
 }
 .mp-rise {
   animation: mp-rise 0.5s ease-out both;
+}
+
+/* The logo's character walking while the agent works (src/ui/mascot.tsx). */
+.mp-walking .mp-leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: mp-step 0.56s ease-in-out infinite alternate;
+}
+.mp-walking .mp-leg-back {
+  animation-delay: -0.56s;
+}
+.mp-walking .mp-body {
+  animation: mp-bob 0.28s ease-in-out infinite alternate;
+}
+.mp-walking .mp-arm {
+  transform-box: view-box;
+  transform-origin: 49px 30px;
+  animation: mp-swing 0.56s ease-in-out infinite alternate;
+}
+.mp-walking .mp-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mp-shadow 0.28s ease-in-out infinite alternate;
+}
+@keyframes mp-step {
+  from {
+    transform: rotate(22deg);
+  }
+  to {
+    transform: rotate(-22deg);
+  }
+}
+@keyframes mp-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes mp-swing {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes mp-shadow {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.85);
+  }
+}
+/* Across the track and back, turning at each end. */
+.mp-stroll {
+  animation: mp-stroll 9s linear infinite;
+}
+@keyframes mp-stroll {
+  0% {
+    left: 0;
+    transform: scaleX(1);
+  }
+  48% {
+    left: calc(100% - var(--mp-size));
+    transform: scaleX(1);
+  }
+  50% {
+    left: calc(100% - var(--mp-size));
+    transform: scaleX(-1);
+  }
+  98% {
+    left: 0;
+    transform: scaleX(-1);
+  }
+  100% {
+    left: 0;
+    transform: scaleX(1);
+  }
 }

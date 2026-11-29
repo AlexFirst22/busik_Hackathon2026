@@ -60,7 +60,9 @@ export async function getConversation(id: string): Promise<Conversation | undefi
 export async function listConversations(query?: string): Promise<Conversation[]> {
   const all = await (await db()).getAllFromIndex('conversations', 'updatedAt');
   const q = query?.trim().toLowerCase();
-  return all.reverse().filter(c => !q || c.title.toLowerCase().includes(q));
+  const text = (c: Conversation) =>
+    [c.title, c.card?.line, c.card?.site, ...(c.card?.files ?? [])].filter(Boolean).join(' ').toLowerCase();
+  return all.reverse().filter(c => !q || text(c).includes(q));
 }
 
 export async function updateConversation(

@@ -117,7 +117,7 @@ export function Welcome() {
   return (
     <div className="min-h-full bg-nb-canvas">
       <div className="mx-auto flex min-h-full max-w-xl flex-col items-center gap-8 px-6 pb-12 pt-6 sm:pt-10">
-        <PlaneScene />
+        <PenScene />
         <header className="mp-rise flex flex-col items-center gap-3 text-center">
           <div className="flex items-center gap-2.5">
             <LogoMark size={34} />
@@ -430,83 +430,162 @@ function Arrow() {
   );
 }
 
-/** The flight: the route as moving dashes, from a gray start to a green destination, with clouds drifting past. */
-const ROUTE = 'M 40 170 C 150 40, 270 200, 380 110 S 520 50, 560 70';
+/** The writing: one loop of the scene, in seconds; every part keeps time with it (SMIL, one clock). */
+const LOOP = 6;
 
-function PlaneScene(): ReactNode {
+/** The lines the pen writes on the sheet: where each starts and ends, and when (as parts of the loop). */
+const LINES = [
+  { x0: 205, x1: 395, y: 78, from: 0.05, to: 0.27 },
+  { x0: 205, x1: 380, y: 106, from: 0.31, to: 0.52 },
+  { x0: 205, x1: 330, y: 134, from: 0.56, to: 0.7 },
+];
+
+/**
+ * A line of handwriting: loops and waves of steady height, with a gap between words, so the ink advances evenly from
+ * left to right and the pen's tip can follow it in a straight line.
+ */
+function scribble(x0: number, x1: number, y: number, seed: number): string {
+  let d = `M ${x0} ${y}`;
+  let x = x0;
+  let i = seed;
+  while (x < x1 - 8) {
+    i++;
+    // Every few letters, a word ends: the pen moves on without ink.
+    if (i % 6 === 0) {
+      x += 9;
+      d += ` M ${x} ${y}`;
+      continue;
+    }
+    const h = 5 + ((i * 7) % 5);
+    const w = 7 + ((i * 3) % 4);
+    d += ` c ${w * 0.3} ${-h} ${w * 0.7} ${-h} ${w * 0.5} 0 s ${w * 0.2} ${h * 0.6} ${w * 0.5} 0`;
+    x += w;
+  }
+  return d;
+}
+
+/** The pen's tip over the loop: resting, then along each line as it is written, then to the stamp, then back. */
+function penPath(): { values: string; keyTimes: string } {
+  const points: Array<[number, number, number]> = [[0, 420, 40]];
+  for (const l of LINES) points.push([l.from, l.x0, l.y], [l.to, l.x1, l.y]);
+  points.push([0.76, 400, 165], [0.92, 420, 40], [1, 420, 40]);
+  return {
+    values: points.map(([, x, y]) => `${x} ${y}`).join(';'),
+    keyTimes: points.map(([t]) => t.toFixed(3)).join(';'),
+  };
+}
+
+/** The welcome's scene: a pen writing a form on a sheet of paper, which gets a green stamp when it is done. */
+function PenScene(): ReactNode {
   const reduced = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
+  const pen = penPath();
+  const ink = 'rgb(var(--nb-link))';
   return (
     <div className="w-full" aria-hidden>
       <svg viewBox="0 0 600 220" className="h-auto w-full overflow-visible">
-        <Cloud x={70} y={40} scale={1} className="mp-cloud" />
-        <Cloud x={430} y={150} scale={0.8} className="mp-cloud mp-cloud-slow" />
-        <Cloud x={260} y={20} scale={0.6} className="mp-cloud mp-cloud-slow" />
-        {/* The route. */}
-        <path d={ROUTE} fill="none" stroke="rgb(var(--nb-border))" strokeWidth={2.5} strokeLinecap="round" />
-        <path
-          d={ROUTE}
-          fill="none"
-          stroke="rgb(var(--nb-sky))"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeDasharray="2 12"
-          className="mp-route"
-        />
-        {/* Where the user comes from, and where they are going. */}
-        <circle cx={40} cy={170} r={6} fill="rgb(var(--nb-bg))" stroke="rgb(var(--nb-muted))" strokeWidth={2.5} />
-        <circle cx={560} cy={70} r={16} fill="rgb(var(--nb-positive) / 0.15)" className="mp-pulse" />
-        <circle cx={560} cy={70} r={7} fill="rgb(var(--nb-positive))" />
-        {/* The plane, nose along the route. */}
-        <g>
-          <g transform="translate(-22 -15)">
+        <g transform="rotate(-3 300 110)">
+          {/* The sheet, its shadow and its ruled lines. */}
+          <rect x={176} y={22} width={256} height={186} rx={8} fill="rgb(var(--nb-border))" opacity={0.5} />
+          <rect
+            x={170}
+            y={16}
+            width={256}
+            height={186}
+            rx={8}
+            fill="rgb(var(--nb-bg))"
+            stroke="rgb(var(--nb-border))"
+            strokeWidth={2}
+          />
+          <path d="M 196 46 h 120" stroke="rgb(var(--nb-fg))" strokeWidth={4} strokeLinecap="round" opacity={0.8} />
+          {[78, 106, 134].map(y => (
+            <path key={y} d={`M 196 ${y + 4} h 210`} stroke="rgb(var(--nb-border))" strokeWidth={1.5} />
+          ))}
+          <path d="M 196 180 h 90" stroke="rgb(var(--nb-border))" strokeWidth={1.5} strokeDasharray="4 4" />
+          {/* The handwriting: each line appears behind the pen, then the sheet starts again. */}
+          {LINES.map((l, i) => (
             <path
-              d="M2 14 L44 2 L28 30 L21 19 Z"
-              fill="rgb(var(--nb-bg))"
-              stroke="rgb(var(--nb-fg))"
-              strokeWidth={2}
+              key={i}
+              d={scribble(l.x0, l.x1, l.y, i * 3)}
+              fill="none"
+              stroke={ink}
+              strokeWidth={2.2}
+              strokeLinecap="round"
               strokeLinejoin="round"
-            />
-            <path
-              d="M44 2 L21 19 L19 29 L28 30"
-              fill="rgb(var(--nb-surface))"
-              stroke="rgb(var(--nb-fg))"
-              strokeWidth={2}
-              strokeLinejoin="round"
-            />
+              pathLength={1}
+              strokeDasharray="1 1"
+              strokeDashoffset={reduced ? 0 : 1}>
+              {reduced ? null : (
+                <animate
+                  attributeName="stroke-dashoffset"
+                  dur={`${LOOP}s`}
+                  repeatCount="indefinite"
+                  values="1;1;0;0;1"
+                  keyTimes={`0;${l.from};${l.to};0.96;1`}
+                />
+              )}
+            </path>
+          ))}
+          {/* The stamp: a green tick that lands when the form is written. */}
+          <g transform="translate(372 166)">
+            <g opacity={reduced ? 1 : 0}>
+              {reduced ? null : (
+                <>
+                  <animate
+                    attributeName="opacity"
+                    dur={`${LOOP}s`}
+                    repeatCount="indefinite"
+                    values="0;0;1;1;0"
+                    keyTimes="0;0.76;0.8;0.94;1"
+                  />
+                  <animateTransform
+                    attributeName="transform"
+                    type="scale"
+                    dur={`${LOOP}s`}
+                    repeatCount="indefinite"
+                    values="1.6;1.6;1;1;1"
+                    keyTimes="0;0.76;0.8;0.94;1"
+                  />
+                </>
+              )}
+              <circle r={21} fill="rgb(var(--nb-positive))" stroke="rgb(var(--nb-fg))" strokeWidth={2.5} />
+              <path
+                d="M -9 1 L -3 7 L 10 -7"
+                fill="none"
+                stroke="white"
+                strokeWidth={4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
           </g>
-          {reduced ? null : (
-            <animateMotion
-              dur="7s"
-              repeatCount="indefinite"
-              rotate="auto"
-              path={ROUTE}
-              keyPoints="0;1"
-              keyTimes="0;1"
-              calcMode="spline"
-              keySplines="0.45 0 0.55 1"
-            />
-          )}
-          {reduced ? (
-            <animateMotion dur="0.01s" fill="freeze" rotate="auto" path={ROUTE} keyPoints="0.62;0.62" keyTimes="0;1" />
-          ) : null}
+          {/* The pen: a fountain pen whose nib is at the group's origin, moved with the writing. */}
+          <g transform={reduced ? 'translate(330 134)' : undefined}>
+            {reduced ? null : (
+              <animateTransform
+                attributeName="transform"
+                type="translate"
+                dur={`${LOOP}s`}
+                repeatCount="indefinite"
+                values={pen.values}
+                keyTimes={pen.keyTimes}
+              />
+            )}
+            <g transform="rotate(38)">
+              <path
+                d="M 0 0 L -7 -16 L 7 -16 Z"
+                fill="rgb(var(--nb-surface))"
+                stroke="rgb(var(--nb-fg))"
+                strokeWidth={2}
+                strokeLinejoin="round"
+              />
+              <path d="M 0 -3 V -12" stroke="rgb(var(--nb-fg))" strokeWidth={1.5} strokeLinecap="round" />
+              <rect x={-9} y={-30} width={18} height={14} rx={3} fill="rgb(var(--nb-muted))" />
+              <rect x={-8} y={-38} width={16} height={8} fill="rgb(var(--nb-positive))" />
+              <rect x={-8} y={-96} width={16} height={58} rx={6} fill="rgb(var(--nb-fg))" />
+            </g>
+          </g>
         </g>
       </svg>
     </div>
-  );
-}
-
-function Cloud({ x, y, scale, className }: { x: number; y: number; scale: number; className: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <g className={className}>
-        <path
-          d="M20 40 a16 16 0 0 1 4 -31 a22 22 0 0 1 40 -4 a17 17 0 0 1 26 15 a12 12 0 0 1 -2 20 Z"
-          fill="rgb(var(--nb-surface))"
-          stroke="rgb(var(--nb-border))"
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-      </g>
-    </g>
   );
 }

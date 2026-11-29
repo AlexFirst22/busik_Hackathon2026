@@ -187,9 +187,9 @@
     {
       "iso_code": "SK",
       "name_en": "Slovakia",
-      "central_portals": ["https://www.slovensko.sk"],
+      "central_portals": [],
       "has_dedicated_gov_tld": true,
-      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.sk|slovensko\\.sk|minv\\.sk)$"
+      "domain_regex": "^([a-z0-9-]+\\.)*(gov\\.sk|minv\\.sk)$"
     },
     {
       "iso_code": "UA",

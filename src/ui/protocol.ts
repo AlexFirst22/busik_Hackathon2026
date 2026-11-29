@@ -9,6 +9,7 @@ import type {
   PermissionMode,
   QueuedMessage,
   RunStatus,
+  TaskCard,
   Usage,
 } from '@src/store/types';
 
@@ -164,6 +165,8 @@ export interface ConversationSummary {
    * that has tabs is opened in its own tab rather than shown in a second panel.
    */
   tabs: number[];
+  /** What the last task came to, in a line. */
+  card?: TaskCard;
 }
 
 export interface ScopeTab {

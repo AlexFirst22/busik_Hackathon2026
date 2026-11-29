@@ -32,9 +32,7 @@ describe('where the agent looks', () => {
     const section = whereToLookSection('SK', 'UA', true)!;
     expect(section).toContain('## Where to look, in this order');
     expect(section).toContain('1. The sites that worked before in SK');
-    expect(section).toContain(
-      "2. Slovakia's official portals: https://www.slovensko.sk. Its government's sites are on gov.sk, slovensko.sk, minv.sk",
-    );
+    expect(section).toContain("2. Slovakia's government's sites, on gov.sk, minv.sk: prefer pages there.");
     expect(section).toContain('3. Only when those do not have it: other sites on .sk');
     expect(section).toContain(
       'For documents from home (Ukraine): https://diia.gov.ua, https://www.kmu.gov.ua; official domains gov.ua.',

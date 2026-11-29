@@ -193,9 +193,11 @@ export function whereToLookSection(
   const steps: string[] = [];
   if (hasKnownSites) steps.push(`The sites that worked before in ${current} (above), when the task is the same kind.`);
   steps.push(
-    official
+    official?.portals.length
       ? `${name}'s official portals: ${official.portals.join(', ')}. Its government's sites are on ${official.domains.join(', ')}: prefer pages there, and start from a portal when you do not know the exact page.`
-      : `${name}'s government's own sites: no list of its portals is kept, so look for its ministries' and offices' official domains.`,
+      : official
+        ? `${name}'s government's sites, on ${official.domains.join(', ')}: prefer pages there.`
+        : `${name}'s government's own sites: no list of its portals is kept, so look for its ministries' and offices' official domains.`,
   );
   steps.push(
     `Only when those do not have it: other sites on ${countryDomain(current)} (offices', insurers', job portals' own domains), never foreign or commercial copies of official services.`,
@@ -208,7 +210,7 @@ export function whereToLookSection(
     ...(home
       ? [
           '',
-          `For documents from home (${home.name}): ${home.portals.join(', ')}; official domains ${home.domains.join(', ')}.`,
+          `For documents from home (${home.name}): ${home.portals.length ? `${home.portals.join(', ')}; ` : ''}official domains ${home.domains.join(', ')}.`,
         ]
       : native && native !== current
         ? ['', `For documents from home: ${countryName(native)}'s official sites, on ${countryDomain(native)}.`]

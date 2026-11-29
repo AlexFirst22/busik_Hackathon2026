@@ -2,7 +2,7 @@
 // stopped, a summary with the outcome.
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { latestTask } from '../task';
+import { latestTask } from '@src/ui/task';
 import { TaskView } from '../TaskView';
 import type { DisplayEntry, ToolRow } from '@src/ui/protocol';
 

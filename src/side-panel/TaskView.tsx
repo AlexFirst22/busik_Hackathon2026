@@ -6,14 +6,15 @@ import type { ReactNode } from 'react';
 import type { DisplayEntry, ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
-import { SpinnerIcon } from '@src/ui/icons';
+import { CalendarIcon, FileIcon } from '@src/ui/icons';
+import { Mascot, WalkingMascot } from '@src/ui/mascot';
 import { Markdown } from './Markdown';
 import { Activity, elapsed, phaseOf, useNow } from './Activity';
 import type { Phase } from './Activity';
 import { activityLine } from './activity-label';
 import { CopyButton, noticeText, SavedFile } from './Transcript';
-import { latestTask } from './task';
-import type { Outcome } from './task';
+import { latestTask } from '@src/ui/task';
+import type { Outcome, Source } from '@src/ui/task';
 
 const PHASES: Record<Phase, MessageKey> = {
   thinking: 'panel.thinking',
@@ -63,7 +64,16 @@ export function TaskView({
         {task.downloads.map(d => (
           <SavedFile key={d.id} name={d.name} downloadId={d.downloadId} bytes={d.bytes} />
         ))}
-        {!live && task.result ? <Result outcome={task.result.outcome} text={task.result.text} /> : null}
+        {!live && task.result ? (
+          <Result
+            outcome={task.result.outcome}
+            text={task.result.text}
+            sources={task.sources}
+            evidence={task.evidence}
+            dates={task.dates.length}
+            files={task.downloads.length}
+          />
+        ) : null}
         {!live
           ? task.notices.map(n => (
               <p
@@ -118,10 +128,17 @@ function NowDoing({
       className="flex flex-col gap-2 rounded-2xl border border-nb-border bg-nb-bg p-3 shadow-soft"
       data-role="activity">
       <div className="flex items-center gap-2 text-nb-muted">
-        <SpinnerIcon size={14} className="text-nb-link motion-safe:animate-spin" />
         <span className="font-medium text-nb-fg">{t(PHASES[phase])}</span>
         <span className="ml-auto text-xs tabular-nums">{elapsed(now - start)}</span>
       </div>
+      {/* The logo's character walks while the agent thinks and works; it waits standing when the agent waits for you. */}
+      {phase === 'waiting' ? (
+        <div className="flex justify-center">
+          <Mascot size={44} walking={false} />
+        </div>
+      ) : (
+        <WalkingMascot />
+      )}
       {current ? <p className="break-words font-medium text-nb-fg">{activityLine(current).label}</p> : null}
       {narration ? (
         <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs text-nb-muted">{plainText(narration)}</p>
@@ -172,7 +189,23 @@ const TONES: Record<Outcome, { box: string; badge: string; title: MessageKey }> 
 };
 
 /** The outcome of the task: whether it succeeded, and the agent's summary of what was done and what comes next. */
-function Result({ outcome, text }: { outcome: Outcome; text: string }) {
+function Result({
+  outcome,
+  text,
+  sources = [],
+  evidence,
+  dates = 0,
+  files = 0,
+}: {
+  outcome: Outcome;
+  text: string;
+  /** The pages the task worked on, official ones first. */
+  sources?: Source[];
+  /** The text from the page that proved the result. */
+  evidence?: string;
+  dates?: number;
+  files?: number;
+}) {
   const tone = TONES[outcome];
   return (
     <section
@@ -194,6 +227,50 @@ function Result({ outcome, text }: { outcome: Outcome; text: string }) {
       ) : (
         <p className="text-xs text-nb-muted">{t('task.noSummary')}</p>
       )}
+      {evidence ? (
+        <blockquote className="border-l-2 border-nb-positive pl-2.5 text-xs italic text-nb-muted">
+          «{evidence}»
+        </blockquote>
+      ) : null}
+      {sources.length ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-nb-muted">{t('task.sources')}</p>
+          <ul className="flex flex-col gap-0.5 text-xs">
+            {sources.map(s => (
+              <li key={s.site} className="flex min-w-0 items-center gap-1.5">
+                <span
+                  aria-label={s.official ? t('task.official') : undefined}
+                  title={s.official ? t('task.official') : undefined}
+                  className={`flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] ${s.official ? 'bg-nb-positive text-white' : 'bg-nb-surface text-nb-muted'}`}>
+                  {s.official ? '✓' : '·'}
+                </span>
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 font-medium text-nb-link hover:underline">
+                  {s.site}
+                </a>
+                {s.title ? <span className="truncate text-nb-muted">{s.title}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {dates || files ? (
+        <div className="flex items-center gap-3 border-t border-nb-border/60 pt-2 text-xs text-nb-muted">
+          {dates ? (
+            <span className="inline-flex items-center gap-1">
+              <CalendarIcon size={13} /> {t('task.datesAdded', { count: dates })}
+            </span>
+          ) : null}
+          {files ? (
+            <span className="inline-flex items-center gap-1">
+              <FileIcon size={13} /> {t('task.filesSaved', { count: files })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
